@@ -1,0 +1,338 @@
+"""
+漫画生成模块
+负责调用图像生成模型生成漫画分镜
+"""
+
+import os
+import logging
+import requests
+import json
+from typing import Dict, Optional
+from pathlib import Path
+import time
+
+logger = logging.getLogger(__name__)
+
+
+class MangaGenerator:
+    """漫画生成器"""
+    
+    def __init__(self):
+        """初始化生成器"""
+        self.api_endpoint = os.getenv("STABLE_DIFFUSION_API", "http://localhost:7860")
+        self.use_local_api = os.getenv("USE_LOCAL_SD_API", "false").lower() == "true"
+        self.api_key = os.getenv("STABILITY_API_KEY", "")
+        
+        logger.info(f"漫画生成器初始化: API端点={self.api_endpoint}")
+    
+    def generate_panel(
+        self,
+        prompt_data: Dict,
+        task_id: str,
+        panel_index: int,
+        manga_style: str = "default"
+    ) -> str:
+        """
+        生成单个漫画分镜
+        
+        Args:
+            prompt_data: 分镜提示词数据
+            task_id: 任务ID
+            panel_index: 分镜索引
+            manga_style: 漫画风格
+        
+        Returns:
+            生成的图像路径
+        """
+        try:
+            # 构建完整的提示词
+            image_prompt = self._build_image_prompt(prompt_data, manga_style)
+            
+            logger.info(f"[{task_id}] 生成分镜 {panel_index}: {image_prompt[:100]}...")
+            
+            # 调用图像生成API
+            image_path = self._call_image_generation_api(
+                image_prompt,
+                task_id,
+                panel_index
+            )
+            
+            if image_path and os.path.exists(image_path):
+                logger.info(f"[{task_id}] 分镜 {panel_index} 生成成功")
+                return image_path
+            else:
+                # 如果API调用失败，生成占位符图像
+                logger.warning(f"[{task_id}] 分镜 {panel_index} 生成失败，使用占位符")
+                return self._generate_placeholder(task_id, panel_index, image_prompt)
+        
+        except Exception as e:
+            logger.error(f"[{task_id}] 分镜生成异常: {e}")
+            return self._generate_placeholder(task_id, panel_index, "Error generating image")
+    
+    def _build_image_prompt(self, prompt_data: Dict, manga_style: str) -> str:
+        """
+        构建完整的图像生成提示词
+        
+        Args:
+            prompt_data: 分镜提示词数据
+            manga_style: 漫画风格
+        
+        Returns:
+            完整的提示词
+        """
+        base_prompt = prompt_data.get("image_prompt", "manga scene")
+        
+        # 添加风格信息
+        style_prompts = {
+            "anime": "anime style, vibrant colors, expressive eyes, dynamic pose",
+            "realistic": "realistic style, detailed, photorealistic, high quality",
+            "sketch": "sketch style, black and white, pen drawing, artistic",
+            "default": "manga style, clean lines, professional manga art"
+        }
+        
+        style_suffix = style_prompts.get(manga_style, style_prompts["default"])
+        
+        # 添加构图信息
+        composition = prompt_data.get("composition", "medium shot")
+        
+        # 组合提示词
+        full_prompt = f"{base_prompt}, {composition}, {style_suffix}, high quality, detailed, professional"
+        
+        # 添加负面提示词
+        negative_prompt = "blurry, low quality, distorted, ugly, bad anatomy, watermark"
+        
+        return full_prompt
+    
+    def _call_image_generation_api(
+        self,
+        prompt: str,
+        task_id: str,
+        panel_index: int
+    ) -> Optional[str]:
+        """
+        调用图像生成API
+        
+        Args:
+            prompt: 提示词
+            task_id: 任务ID
+            panel_index: 分镜索引
+        
+        Returns:
+            生成的图像路径
+        """
+        try:
+            # 创建输出目录
+            output_dir = f"outputs/{task_id}"
+            os.makedirs(output_dir, exist_ok=True)
+            
+            image_path = f"{output_dir}/panel_{panel_index:03d}.png"
+            
+            # 如果是本地API
+            if self.use_local_api:
+                return self._call_local_sd_api(prompt, image_path)
+            
+            # 如果是Stability AI官方API
+            elif self.api_key:
+                return self._call_stability_api(prompt, image_path)
+            
+            else:
+                logger.warning("未配置图像生成API，使用模拟生成")
+                return self._generate_mock_image(image_path, prompt)
+        
+        except Exception as e:
+            logger.error(f"API调用失败: {e}")
+            return None
+    
+    def _call_local_sd_api(self, prompt: str, output_path: str) -> Optional[str]:
+        """
+        调用本地Stable Diffusion API
+        
+        Args:
+            prompt: 提示词
+            output_path: 输出路径
+        
+        Returns:
+            图像路径
+        """
+        try:
+            # 检查本地API是否可用
+            try:
+                requests.get(f"{self.api_endpoint}/api/sd-models", timeout=2)
+            except:
+                logger.warning(f"本地API {self.api_endpoint} 不可用")
+                return None
+            
+            # 构建请求
+            payload = {
+                "prompt": prompt,
+                "negative_prompt": "blurry, low quality, distorted",
+                "steps": 20,
+                "cfg_scale": 7.5,
+                "width": 512,
+                "height": 512,
+                "sampler_name": "DPM++ 2M Karras"
+            }
+            
+            # 调用API
+            response = requests.post(
+                f"{self.api_endpoint}/sdapi/v1/txt2img",
+                json=payload,
+                timeout=120
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                
+                # 保存图像
+                if "images" in result and len(result["images"]) > 0:
+                    import base64
+                    from PIL import Image
+                    import io
+                    
+                    image_data = base64.b64decode(result["images"][0])
+                    image = Image.open(io.BytesIO(image_data))
+                    image.save(output_path)
+                    
+                    logger.info(f"本地API生成图像: {output_path}")
+                    return output_path
+            
+            logger.warning(f"本地API返回错误: {response.status_code}")
+            return None
+        
+        except Exception as e:
+            logger.error(f"本地API调用失败: {e}")
+            return None
+    
+    def _call_stability_api(self, prompt: str, output_path: str) -> Optional[str]:
+        """
+        调用Stability AI官方API
+        
+        Args:
+            prompt: 提示词
+            output_path: 输出路径
+        
+        Returns:
+            图像路径
+        """
+        try:
+            # 使用Stability AI的官方端点
+            url = "https://api.stability.ai/v1/generate"
+            
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json"
+            }
+            
+            payload = {
+                "prompt": prompt,
+                "negative_prompt": "blurry, low quality, distorted",
+                "steps": 50,
+                "cfg_scale": 7.5,
+                "width": 512,
+                "height": 512,
+                "samples": 1,
+                "sampler": "k_dpmpp_2m"
+            }
+            
+            response = requests.post(url, json=payload, headers=headers, timeout=120)
+            
+            if response.status_code == 200:
+                result = response.json()
+                
+                # 保存图像
+                if "artifacts" in result and len(result["artifacts"]) > 0:
+                    import base64
+                    
+                    image_data = base64.b64decode(result["artifacts"][0]["base64"])
+                    with open(output_path, "wb") as f:
+                        f.write(image_data)
+                    
+                    logger.info(f"Stability API生成图像: {output_path}")
+                    return output_path
+            
+            logger.warning(f"Stability API返回错误: {response.status_code}")
+            return None
+        
+        except Exception as e:
+            logger.error(f"Stability API调用失败: {e}")
+            return None
+    
+    def _generate_mock_image(self, output_path: str, prompt: str) -> str:
+        """
+        生成模拟图像（用于测试）
+        
+        Args:
+            output_path: 输出路径
+            prompt: 提示词
+        
+        Returns:
+            图像路径
+        """
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+            
+            # 创建图像
+            width, height = 512, 512
+            image = Image.new('RGB', (width, height), color='white')
+            draw = ImageDraw.Draw(image)
+            
+            # 绘制背景
+            import random
+            bg_color = (
+                random.randint(200, 255),
+                random.randint(200, 255),
+                random.randint(200, 255)
+            )
+            draw.rectangle([0, 0, width, height], fill=bg_color)
+            
+            # 绘制简单的边框和文字
+            draw.rectangle([10, 10, width-10, height-10], outline='black', width=2)
+            
+            # 添加提示词文本
+            text = prompt[:50] + "..." if len(prompt) > 50 else prompt
+            draw.text((20, 20), text, fill='black')
+            
+            # 保存图像
+            image.save(output_path)
+            logger.info(f"模拟图像生成: {output_path}")
+            return output_path
+        
+        except Exception as e:
+            logger.error(f"模拟图像生成失败: {e}")
+            return None
+    
+    def _generate_placeholder(self, task_id: str, panel_index: int, prompt: str) -> str:
+        """
+        生成占位符图像
+        
+        Args:
+            task_id: 任务ID
+            panel_index: 分镜索引
+            prompt: 提示词
+        
+        Returns:
+            图像路径
+        """
+        output_dir = f"outputs/{task_id}"
+        os.makedirs(output_dir, exist_ok=True)
+        
+        image_path = f"{output_dir}/panel_{panel_index:03d}.png"
+        
+        try:
+            from PIL import Image, ImageDraw
+            
+            # 创建占位符图像
+            image = Image.new('RGB', (512, 512), color='lightgray')
+            draw = ImageDraw.Draw(image)
+            
+            # 绘制文字
+            draw.text((50, 230), f"Panel {panel_index}", fill='black')
+            draw.text((50, 260), "(Placeholder Image)", fill='gray')
+            
+            image.save(image_path)
+            return image_path
+        
+        except Exception as e:
+            logger.error(f"占位符生成失败: {e}")
+            return image_path
+

@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小说漫画生成应用</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 20px;
+            text-align: center;
+        }
+        
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 40px;
+        }
+        
+        .section {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+        
+        input[type="text"],
+        input[type="file"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1em;
+            font-family: inherit;
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        input[type="file"] {
+            padding: 8px;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 4px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+            font-weight: 600;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .status {
+            background: white;
+            padding: 20px;
+            border-radius: 4px;
+            margin-top: 20px;
+            border-left: 4px solid #28a745;
+        }
+        
+        .status.error {
+            border-left-color: #dc3545;
+        }
+        
+        .status.warning {
+            border-left-color: #ffc107;
+        }
+        
+        .status.info {
+            border-left-color: #17a2b8;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .novels-list,
+        .tasks-list {
+            margin-top: 20px;
+        }
+        
+        .list-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            border-left: 3px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .list-item-info {
+            flex: 1;
+        }
+        
+        .list-item-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .list-item-meta {
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .list-item-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-small {
+            padding: 8px 15px;
+            font-size: 0.9em;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .btn-small:hover {
+            background: #764ba2;
+        }
+        
+        .btn-small.danger {
+            background: #dc3545;
+        }
+        
+        .btn-small.danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-small.success {
+            background: #28a745;
+        }
+        
+        .btn-small.success:hover {
+            background: #218838;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .close:hover {
+            color: #000;
+        }
+        
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .gallery-item {
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .gallery-item:hover {
+            transform: scale(1.05);
+        }
+        
+        .gallery-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .full-width {
+            grid-column: 1 / -1;
+        }
+        
+        @media (max-width: 768px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 1.8em;
+            }
+            
+            .button-group {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 小说漫画生成应用</h1>
+            <p>将您的小说故事转化为精美漫画</p>
+        </header>
+        
+        <div class="content">
+            <!-- 上传小说部分 -->
+            <div class="section">
+                <h2>📖 上传小说</h2>
+                <form id="uploadForm">
+                    <div class="form-group">
+                        <label for="novelFile">选择小说文件</label>
+                        <input type="file" id="novelFile" accept=".txt,.pdf,.docx" required>
+                        <small>支持格式: TXT, PDF, DOCX</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="novelTitle">小说标题</label>
+                        <input type="text" id="novelTitle" placeholder="输入小说标题" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="novelAuthor">作者名称</label>
+                        <input type="text" id="novelAuthor" placeholder="输入作者名称" required>
+                    </div>
+                    
+                    <button type="submit">上传小说</button>
+                </form>
+                
+                <div id="uploadStatus"></div>
+                
+                <div class="novels-list">
+                    <h3 style="margin-bottom: 15px; color: #333;">已上传的小说</h3>
+                    <div id="novelsList"></div>
+                </div>
+            </div>
+            
+            <!-- 生成漫画部分 -->
+            <div class="section">
+                <h2>🎨 生成漫画</h2>
+                <form id="generateForm">
+                    <div class="form-group">
+                        <label for="selectedNovel">选择小说</label>
+                        <select id="selectedNovel" required>
+                            <option value="">-- 请选择小说 --</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="mangaStyle">漫画风格</label>
+                        <select id="mangaStyle" required>
+                            <option value="default">默认风格</option>
+                            <option value="anime">动漫风格</option>
+                            <option value="realistic">写实风格</option>
+                            <option value="sketch">素描风格</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="numPanels">分镜数量</label>
+                        <input type="number" id="numPanels" min="3" max="20" placeholder="留空则自动判断">
+                    </div>
+                    
+                    <button type="submit">开始生成</button>
+                </form>
+                
+                <div id="generateStatus"></div>
+                
+                <div class="tasks-list">
+                    <h3 style="margin-bottom: 15px; color: #333;">生成任务</h3>
+                    <div id="tasksList"></div>
+                </div>
+            </div>
+            
+            <!-- 预览部分 -->
+            <div class="section full-width">
+                <h2>👀 预览</h2>
+                <div id="preview">
+                    <p style="color: #999; text-align: center;">选择任务后显示预览</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 预览模态框 -->
+    <div id="previewModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>漫画预览</h2>
+            <div id="modalPreview"></div>
+            <div class="button-group" style="margin-top: 20px;">
+                <button onclick="downloadManga()">下载PDF</button>
+                <button onclick="closeModal()" style="background: #6c757d;">关闭</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = '/api';
+        let currentTaskId = null;
+        
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadNovels();
+            loadTasks();
+            setupEventListeners();
+            
+            // 定期刷新任务状态
+            setInterval(loadTasks, 3000);
+        });
+        
+        // 设置事件监听
+        function setupEventListeners() {
+            document.getElementById('uploadForm').addEventListener('submit', handleUpload);
+            document.getElementById('generateForm').addEventListener('submit', handleGenerate);
+            
+            document.querySelector('.close').addEventListener('click', closeModal);
+            window.addEventListener('click', function(event) {
+                const modal = document.getElementById('previewModal');
+                if (event.target === modal) {
+                    closeModal();
+                }
+            });
+        }
+        
+        // 处理小说上传
+        async function handleUpload(e) {
+            e.preventDefault();
+            
+            const file = document.getElementById('novelFile').files[0];
+            const title = document.getElementById('novelTitle').value;
+            const author = document.getElementById('novelAuthor').value;
+            
+            if (!file) {
+                showStatus('uploadStatus', '请选择文件', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('title', title);
+            formData.append('author', author);
+            
+            try {
+                showStatus('uploadStatus', '上传中...', 'info');
+                
+                const response = await fetch(`${API_BASE}/upload-novel`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showStatus('uploadStatus', `上传成功! 文本长度: ${data.text_length}`, 'success');
+                    document.getElementById('uploadForm').reset();
+                    loadNovels();
+                } else {
+                    showStatus('uploadStatus', `上传失败: ${data.detail}`, 'error');
+                }
+            } catch (error) {
+                showStatus('uploadStatus', `错误: ${error.message}`, 'error');
+            }
+        }
+        
+        // 处理漫画生成
+        async function handleGenerate(e) {
+            e.preventDefault();
+            
+            const novelId = document.getElementById('selectedNovel').value;
+            const mangaStyle = document.getElementById('mangaStyle').value;
+            const numPanels = document.getElementById('numPanels').value;
+            
+            if (!novelId) {
+                showStatus('generateStatus', '请选择小说', 'error');
+                return;
+            }
+            
+            try {
+                showStatus('generateStatus', '正在创建生成任务...', 'info');
+                
+                const params = new URLSearchParams({
+                    novel_id: novelId,
+                    manga_style: mangaStyle
+                });
+                
+                if (numPanels) {
+                    params.append('num_panels', numPanels);
+                }
+                
+                const response = await fetch(`${API_BASE}/generate-manga?${params}`, {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentTaskId = data.task_id;
+                    showStatus('generateStatus', `任务已创建! 任务ID: ${data.task_id}`, 'success');
+                    loadTasks();
+                } else {
+                    showStatus('generateStatus', `生成失败: ${data.detail}`, 'error');
+                }
+            } catch (error) {
+                showStatus('generateStatus', `错误: ${error.message}`, 'error');
+            }
+        }
+        
+        // 加载小说列表
+        async function loadNovels() {
+            try {
+                const response = await fetch(`${API_BASE}/novels`);
+                const data = await response.json();
+                
+                const novelsList = document.getElementById('novelsList');
+                const select = document.getElementById('selectedNovel');
+                
+                novelsList.innerHTML = '';
+                select.innerHTML = '<option value="">-- 请选择小说 --</option>';
+                
+                if (data.novels && data.novels.length > 0) {
+                    data.novels.forEach(novel => {
+                        // 添加到列表
+                        const item = document.createElement('div');
+                        item.className = 'list-item';
+                        item.innerHTML = `
+                            <div class="list-item-info">
+                                <div class="list-item-title">${novel.title}</div>
+                                <div class="list-item-meta">作者: ${novel.author} | 字数: ${novel.text_length}</div>
+                            </div>
+                            <div class="list-item-actions">
+                                <button class="btn-small" onclick="selectNovel('${novel.novel_id}')">选择</button>
+                                <button class="btn-small danger" onclick="deleteNovel('${novel.novel_id}')">删除</button>
+                            </div>
+                        `;
+                        novelsList.appendChild(item);
+                        
+                        // 添加到下拉框
+                        const option = document.createElement('option');
+                        option.value = novel.novel_id;
+                        option.textContent = novel.title;
+                        select.appendChild(option);
+                    });
+                } else {
+                    novelsList.innerHTML = '<p style="color: #999;">暂无小说</p>';
+                }
+            } catch (error) {
+                console.error('加载小说列表失败:', error);
+            }
+        }
+        
+        // 加载任务列表
+        async function loadTasks() {
+            try {
+                const response = await fetch(`${API_BASE}/tasks`);
+                const data = await response.json();
+                
+                const tasksList = document.getElementById('tasksList');
+                tasksList.innerHTML = '';
+                
+                if (data.tasks && data.tasks.length > 0) {
+                    data.tasks.forEach(task => {
+                        const item = document.createElement('div');
+                        item.className = 'list-item';
+                        
+                        const statusColor = {
+                            'completed': '#28a745',
+                            'processing': '#ffc107',
+                            'failed': '#dc3545'
+                        }[task.status] || '#17a2b8';
+                        
+                        item.innerHTML = `
+                            <div class="list-item-info">
+                                <div class="list-item-title">任务 ${task.task_id.substring(0, 8)}</div>
+                                <div class="list-item-meta">
+                                    状态: <span style="color: ${statusColor}; font-weight: bold;">${task.status}</span>
+                                    | 进度: ${task.progress}%
+                                </div>
+                                ${task.status === 'processing' ? '<div class="progress-bar"><div class="progress-fill" style="width: ' + task.progress + '%"></div></div>' : ''}
+                            </div>
+                            <div class="list-item-actions">
+                                ${task.status === 'completed' ? `<button class="btn-small success" onclick="viewManga('${task.task_id}')">查看</button>` : ''}
+                                ${task.status === 'completed' ? `<button class="btn-small" onclick="downloadManga('${task.task_id}')">下载</button>` : ''}
+                            </div>
+                        `;
+                        tasksList.appendChild(item);
+                    });
+                } else {
+                    tasksList.innerHTML = '<p style="color: #999;">暂无任务</p>';
+                }
+            } catch (error) {
+                console.error('加载任务列表失败:', error);
+            }
+        }
+        
+        // 选择小说
+        function selectNovel(novelId) {
+            document.getElementById('selectedNovel').value = novelId;
+        }
+        
+        // 删除小说
+        async function deleteNovel(novelId) {
+            if (!confirm('确定要删除这部小说吗?')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/novel/${novelId}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    loadNovels();
+                } else {
+                    alert('删除失败');
+                }
+            } catch (error) {
+                alert('删除出错: ' + error.message);
+            }
+        }
+        
+        // 查看漫画
+        async function viewManga(taskId) {
+            currentTaskId = taskId;
+            document.getElementById('previewModal').style.display = 'block';
+            
+            try {
+                const response = await fetch(`${API_BASE}/task-status/${taskId}`);
+                const data = await response.json();
+                
+                const preview = document.getElementById('modalPreview');
+                preview.innerHTML = `<p>分镜数: ${data.panels_count}</p>`;
+            } catch (error) {
+                console.error('加载漫画失败:', error);
+            }
+        }
+        
+        // 下载漫画
+        async function downloadManga(taskId) {
+            taskId = taskId || currentTaskId;
+            if (!taskId) {
+                alert('请选择任务');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/download-manga/${taskId}`);
+                const blob = await response.blob();
+                
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `manga_${taskId}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            } catch (error) {
+                alert('下载失败: ' + error.message);
+            }
+        }
+        
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('previewModal').style.display = 'none';
+        }
+        
+        // 显示状态信息
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+    </script>
+</body>
+</html>
+
