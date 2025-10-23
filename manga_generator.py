@@ -11,6 +11,13 @@ from typing import Dict, Optional
 from pathlib import Path
 import time
 
+# 加载环境变量
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 logger = logging.getLogger(__name__)
 
 

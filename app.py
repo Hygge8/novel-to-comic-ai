@@ -14,6 +14,14 @@ from datetime import datetime
 from typing import List, Optional
 import asyncio
 import logging
+from pathlib import Path
+
+# 加载环境变量
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
 # AI相关导入
 from novel_processor import NovelProcessor
@@ -53,8 +61,27 @@ os.makedirs("outputs", exist_ok=True)
 os.makedirs("temp", exist_ok=True)
 
 # 挂载静态文件
-if os.path.exists("frontend/dist"):
-    app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="static")
+# 尝试多个可能的前端目录位置
+frontend_paths = [
+    "frontend/dist",
+    "frontend",
+    "public",
+    "."
+]
+
+for frontend_path in frontend_paths:
+    if os.path.exists(frontend_path):
+        # 检查是否存在index.html
+        index_path = os.path.join(frontend_path, "index.html")
+        if os.path.exists(index_path):
+            app.mount("/", StaticFiles(directory=frontend_path, html=True), name="static")
+            logger.info(f"前端文件已挂载: {frontend_path}")
+            break
+        elif frontend_path == ".":
+            # 如果在根目录找到index.html，直接挂载
+            app.mount("/", StaticFiles(directory=".", html=True), name="static")
+            logger.info("前端文件已挂载: 当前目录")
+            break
 
 
 @app.on_event("startup")
@@ -470,5 +497,10 @@ async def get_config():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # 从环境变量获取主机和端口
+    host = os.getenv("APP_HOST", "0.0.0.0")
+    port = int(os.getenv("APP_PORT", 8000))
+    debug = os.getenv("DEBUG", "false").lower() == "true"
+    
+    uvicorn.run(app, host=host, port=port, reload=debug)
 

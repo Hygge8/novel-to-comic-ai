@@ -10,6 +10,13 @@ from typing import List, Dict, Optional
 from datetime import datetime
 from pathlib import Path
 
+# 加载环境变量
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 logger = logging.getLogger(__name__)
 
 

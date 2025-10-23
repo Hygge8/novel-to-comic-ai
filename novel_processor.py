@@ -10,6 +10,13 @@ from typing import List, Dict, Optional
 import re
 from pathlib import Path
 
+# 加载环境变量
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 try:
     from openai import OpenAI
 except ImportError:
@@ -38,8 +45,13 @@ class NovelProcessor:
         
         # 尝试初始化OpenAI客户端
         try:
-            self.client = OpenAI()
-            logger.info("OpenAI客户端初始化成功")
+            # 显式从环境变量获取API密钥
+            api_key = os.getenv("OPENAI_API_KEY")
+            if api_key:
+                self.client = OpenAI(api_key=api_key)
+                logger.info("OpenAI客户端初始化成功")
+            else:
+                logger.warning("未设置OPENAI_API_KEY环境变量")
         except Exception as e:
             logger.warning(f"OpenAI客户端初始化失败: {e}")
     

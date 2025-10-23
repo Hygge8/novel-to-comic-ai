@@ -8,6 +8,13 @@ import logging
 from typing import List, Dict, Optional
 from pathlib import Path
 
+# 加载环境变量
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageFilter
 except ImportError:
@@ -39,18 +46,39 @@ class ImageProcessor:
         Returns:
             字体路径
         """
-        font_paths = [
+        # Linux系统字体路径
+        linux_font_paths = [
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
         ]
         
-        for path in font_paths:
+        # macOS系统字体路径
+        macos_font_paths = [
+            "/Library/Fonts/Arial.ttf",
+            "/System/Library/Fonts/Helvetica.ttc",
+            "/Library/Fonts/SimHei.ttf",
+            "/Library/Fonts/STHeiti Light.ttc",
+        ]
+        
+        # Windows系统字体路径
+        windows_font_paths = [
+            "C:\\Windows\\Fonts\\arial.ttf",
+            "C:\\Windows\\Fonts\\simhei.ttf",
+        ]
+        
+        # 组合所有路径
+        all_font_paths = linux_font_paths + macos_font_paths + windows_font_paths
+        
+        for path in all_font_paths:
             if os.path.exists(path):
                 logger.info(f"找到字体: {path}")
                 return path
         
-        logger.warning("未找到合适的字体")
+        logger.warning("未找到合适的字体，将使用默认字体")
         return None
     
     def add_text_to_panel(
@@ -131,6 +159,7 @@ class ImageProcessor:
         try:
             return ImageFont.load_default()
         except:
+            logger.warning("无法加载默认字体")
             return None
     
     def _draw_narration_box(

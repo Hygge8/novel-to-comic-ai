@@ -78,47 +78,26 @@
 
 ## 安装与运行
 
-### 前置要求
-- Python 3.8+
-- pip包管理器
-- OpenAI API密钥（用于Gemini模型）
-- Stable Diffusion API（本地或云端）
+请参考 [SETUP.md](SETUP.md) 获取详细的安装、配置和运行指南。
 
-### 安装步骤
+### 快速开始
 
-1. **克隆仓库**
+#### Linux/macOS
 ```bash
 git clone https://github.com/Hygge8/sd_test.git
 cd sd_test
+chmod +x run.sh
+./run.sh
 ```
 
-2. **创建虚拟环境**
+#### Windows
 ```bash
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# 或
-venv\Scripts\activate  # Windows
+git clone https://github.com/Hygge8/sd_test.git
+cd sd_test
+run.bat
 ```
 
-3. **安装依赖**
-```bash
-pip install -r requirements.txt
-```
-
-4. **配置环境变量**
-```bash
-# 创建 .env 文件
-export OPENAI_API_KEY="your-api-key"
-export STABLE_DIFFUSION_API="http://localhost:7860"  # 本地API或云端API
-export USE_LOCAL_SD_API="false"  # 是否使用本地API
-```
-
-5. **运行应用**
-```bash
-python app.py
-```
-
-应用将在 `http://localhost:8000` 启动
+应用将在 `http://0.0.0.0:8000` 启动。请确保在运行前已根据 [SETUP.md](SETUP.md) 配置好API密钥。
 
 ### Docker部署
 
@@ -300,22 +279,9 @@ GET /api/novels
 - [ ] 音效和背景音乐匹配
 - [ ] 商业化和变现模式
 
-## 常见问题
+## 常见问题与故障排查
 
-### Q: 应用需要多长时间生成一部漫画？
-A: 取决于小说长度和分镜数量。通常10个分镜需要5-10分钟。
-
-### Q: 支持哪些小说格式？
-A: 支持TXT、PDF、DOCX三种格式。
-
-### Q: 生成的漫画质量如何？
-A: 质量取决于所使用的图像生成模型。使用Stable Diffusion可以生成高质量的漫画图像。
-
-### Q: 可以自定义漫画风格吗？
-A: 目前支持4种预设风格。未来版本将支持更多自定义选项。
-
-### Q: 生成的漫画可以商用吗？
-A: 需要确保小说本身没有版权问题，并遵守相关法律法规。
+请参考 [SETUP.md](SETUP.md) 中的“常见问题”和“故障排查”章节。
 
 ## 贡献指南
 
@@ -328,7 +294,8 @@ MIT License
 ## 联系方式
 
 - 项目主页：https://github.com/Hygge8/sd_test
-- 问题反馈：提交Issue
+- 问题反馈：[GitHub Issues](https://github.com/Hygge8/sd_test/issues)
+- 讨论功能：[GitHub Discussions](https://github.com/Hygge8/sd_test/discussions)
 
 ## 致谢
 
