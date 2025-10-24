@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小说漫画生成应用</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header class="header">
+            <h1>📚 小说漫画生成应用</h1>
+            <p class="subtitle">将小说文本自动转化为精美漫画</p>
+        </header>
+
+        <!-- 主要内容区域 -->
+        <div class="main-content">
+            <!-- 左侧：上传和生成 -->
+            <div class="left-panel">
+                <!-- 上传小说卡片 -->
+                <div class="card">
+                    <h2>📖 上传小说</h2>
+                    <div class="upload-section">
+                        <label for="file-input" class="file-label">
+                            <div class="file-upload-area" id="file-upload-area">
+                                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                <p class="upload-text">点击或拖拽文件到此处</p>
+                                <p class="upload-hint">支持 TXT、DOCX、PDF 格式</p>
+                            </div>
+                            <input type="file" id="file-input" accept=".txt,.docx,.pdf" style="display: none;">
+                        </label>
+                        
+                        <div id="file-info" class="file-info" style="display: none;">
+                            <p><strong>文件名：</strong><span id="file-name"></span></p>
+                            <p><strong>文件大小：</strong><span id="file-size"></span></p>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="novel-title">小说标题</label>
+                            <input type="text" id="novel-title" placeholder="输入小说标题">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="novel-author">作者名称</label>
+                            <input type="text" id="novel-author" placeholder="输入作者名称">
+                        </div>
+
+                        <button id="upload-btn" class="btn btn-primary" disabled>
+                            <span class="btn-text">上传小说</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 已上传的小说列表 -->
+                <div class="card">
+                    <h2>📚 已上传的小说</h2>
+                    <div id="novels-list" class="novels-list">
+                        <p class="empty-message">暂无小说</p>
+                    </div>
+                </div>
+
+                <!-- 生成漫画卡片 -->
+                <div class="card">
+                    <h2>🎨 生成漫画</h2>
+                    <div class="generate-section">
+                        <div class="form-group">
+                            <label for="select-novel">选择小说</label>
+                            <select id="select-novel">
+                                <option value="">请先上传小说</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="manga-style">漫画风格</label>
+                            <select id="manga-style">
+                                <option value="anime">动漫风格</option>
+                                <option value="default">默认风格</option>
+                                <option value="realistic">写实风格</option>
+                                <option value="sketch">素描风格</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="panels-count">分镜数量</label>
+                            <input type="number" id="panels-count" value="6" min="1" max="20">
+                        </div>
+
+                        <button id="generate-btn" class="btn btn-success" disabled>
+                            <span class="btn-text">开始生成</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：任务列表和预览 -->
+            <div class="right-panel">
+                <!-- 生成任务列表 -->
+                <div class="card">
+                    <h2>📋 生成任务</h2>
+                    <div id="tasks-list" class="tasks-list">
+                        <p class="empty-message">暂无任务</p>
+                    </div>
+                </div>
+
+                <!-- 漫画预览 -->
+                <div class="card">
+                    <h2>🖼️ 漫画预览</h2>
+                    <div id="manga-preview" class="manga-preview">
+                        <p class="empty-message">选择一个已完成的任务查看漫画</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载提示 -->
+    <div id="loading-overlay" class="loading-overlay" style="display: none;">
+        <div class="loading-spinner"></div>
+        <p class="loading-text">处理中...</p>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="toast"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+
