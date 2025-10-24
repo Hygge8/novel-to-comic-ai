@@ -26,11 +26,17 @@ class MangaGenerator:
     
     def __init__(self):
         """初始化生成器"""
+        # 七牛云API配置
+        self.qiniu_base_url = os.getenv("OPENAI_BASE_URL", "https://openai.qiniu.com/v1")
+        self.qiniu_api_key = os.getenv("OPENAI_API_KEY", "")
+        self.image_model = os.getenv("IMAGE_MODEL", "gemini-2.5-flash-image")
+        
+        # 备用API配置
         self.api_endpoint = os.getenv("STABLE_DIFFUSION_API", "http://localhost:7860")
         self.use_local_api = os.getenv("USE_LOCAL_SD_API", "false").lower() == "true"
         self.api_key = os.getenv("STABILITY_API_KEY", "")
         
-        logger.info(f"漫画生成器初始化: API端点={self.api_endpoint}")
+        logger.info(f"漫画生成器初始化: 七牛云API={self.qiniu_base_url}, 模型={self.image_model}")
     
     def generate_panel(
         self,
@@ -134,20 +140,123 @@ class MangaGenerator:
             
             image_path = f"{output_dir}/panel_{panel_index:03d}.png"
             
-            # 如果是本地API
+            # 优先使用七牛云API
+            if self.qiniu_api_key:
+                result = self._call_qiniu_image_api(prompt, image_path)
+                if result:
+                    return result
+                logger.warning("七牛云API调用失败，尝试备用API")
+            
+            # 备用：本地API
             if self.use_local_api:
-                return self._call_local_sd_api(prompt, image_path)
+                result = self._call_local_sd_api(prompt, image_path)
+                if result:
+                    return result
             
-            # 如果是Stability AI官方API
-            elif self.api_key:
-                return self._call_stability_api(prompt, image_path)
+            # 备用：Stability AI官方API
+            if self.api_key:
+                result = self._call_stability_api(prompt, image_path)
+                if result:
+                    return result
             
-            else:
-                logger.warning("未配置图像生成API，使用模拟生成")
-                return self._generate_mock_image(image_path, prompt)
+            # 所有API都失败，使用模拟生成
+            logger.warning("所有API都不可用，使用模拟生成")
+            return self._generate_mock_image(image_path, prompt)
         
         except Exception as e:
             logger.error(f"API调用失败: {e}")
+            return None
+    
+    def _call_qiniu_image_api(self, prompt: str, output_path: str) -> Optional[str]:
+        """
+        调用七牛云文生图API
+        
+        Args:
+            prompt: 提示词
+            output_path: 输出路径
+        
+        Returns:
+            图像路径，失败返回None
+        """
+        try:
+            import base64
+            from PIL import Image
+            import io
+            
+            url = f"{self.qiniu_base_url}/images/generations"
+            
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.qiniu_api_key}"
+            }
+            
+            # 构造请求体
+            payload = {
+                "model": self.image_model,
+                "prompt": prompt,
+                "n": 1,
+                "size": "1024x1024"  # 使用标准尺寸
+            }
+            
+            logger.info(f"调用七牛云文生图API: {url}")
+            logger.debug(f"请求参数: model={self.image_model}, size=1024x1024")
+            
+            # 调用API
+            response = requests.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=120  # 图像生成可能需要较长时间
+            )
+            
+            # 检查响应
+            if response.status_code == 200:
+                result = response.json()
+                logger.debug(f"API响应: {json.dumps(result, ensure_ascii=False)[:200]}")
+                
+                # 提取Base64编码的图像数据
+                if "data" in result and len(result["data"]) > 0:
+                    b64_json = result["data"][0].get("b64_json")
+                    
+                    if b64_json:
+                        # 解码Base64并保存图像
+                        image_data = base64.b64decode(b64_json)
+                        image = Image.open(io.BytesIO(image_data))
+                        
+                        # 调整到漫画需要的尺寸
+                        image = image.resize((512, 512), Image.Resampling.LANCZOS)
+                        image.save(output_path)
+                        
+                        logger.info(f"七牛云API生成图像成功: {output_path}")
+                        
+                        # 记录token使用情况
+                        if "usage" in result:
+                            usage = result["usage"]
+                            logger.info(f"Token使用: 总计={usage.get('total_tokens')}, "
+                                      f"输入={usage.get('input_tokens')}, "
+                                      f"输出={usage.get('output_tokens')}")
+                        
+                        return output_path
+                    else:
+                        logger.error("响应中没有b64_json字段")
+                else:
+                    logger.error("响应中没有data字段")
+            else:
+                error_msg = response.text
+                logger.error(f"七牛云API返回错误: {response.status_code} - {error_msg}")
+            
+            return None
+        
+        except requests.exceptions.Timeout:
+            logger.error("七牛云API请求超时")
+            return None
+        except requests.exceptions.RequestException as e:
+            logger.error(f"七牛云API网络请求失败: {e}")
+            return None
+        except Exception as e:
+            logger.error(f"七牛云API调用异常: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
             return None
     
     def _call_local_sd_api(self, prompt: str, output_path: str) -> Optional[str]:
