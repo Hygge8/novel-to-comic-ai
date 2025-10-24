@@ -332,7 +332,7 @@ class MangaGenerator:
     
     def _generate_placeholder(self, task_id: str, panel_index: int, prompt: str) -> str:
         """
-        生成占位符图像
+        生成改进的占位符图像（带有简单的视觉元素）
         
         Args:
             task_id: 任务ID
@@ -348,20 +348,56 @@ class MangaGenerator:
         image_path = f"{output_dir}/panel_{panel_index:03d}.png"
         
         try:
-            from PIL import Image, ImageDraw
+            from PIL import Image, ImageDraw, ImageFont
+            import random
             
-            # 创建占位符图像
-            image = Image.new('RGB', (512, 512), color='lightgray')
+            # 创建图像
+            width, height = 512, 512
+            
+            # 使用渐变背景而不是纯灰色
+            image = Image.new('RGB', (width, height), color='white')
             draw = ImageDraw.Draw(image)
             
+            # 绘制渐变背景
+            for y in range(height):
+                color_value = int(200 + (y / height) * 55)
+                draw.line([(0, y), (width, y)], fill=(color_value, color_value, color_value))
+            
+            # 绘制边框
+            draw.rectangle([10, 10, width-10, height-10], outline='black', width=3)
+            
+            # 绘制一些简单的装饰元素
+            # 绘制一个简单的人物轮廓（圆形头部+身体）
+            center_x = width // 2
+            center_y = height // 2
+            
+            # 头部
+            draw.ellipse([center_x-40, center_y-80, center_x+40, center_y], outline='darkgray', width=2)
+            # 身体
+            draw.line([center_x, center_y, center_x, center_y+80], fill='darkgray', width=3)
+            # 手臂
+            draw.line([center_x, center_y+20, center_x-40, center_y+60], fill='darkgray', width=2)
+            draw.line([center_x, center_y+20, center_x+40, center_y+60], fill='darkgray', width=2)
+            
             # 绘制文字
-            draw.text((50, 230), f"Panel {panel_index}", fill='black')
-            draw.text((50, 260), "(Placeholder Image)", fill='gray')
+            draw.text((30, 30), f"Panel {panel_index}", fill='black')
+            draw.text((30, 460), "(Image generation failed)", fill='gray')
+            
+            # 添加提示词的简短描述
+            prompt_preview = prompt[:40] + "..." if len(prompt) > 40 else prompt
+            draw.text((30, 480), prompt_preview, fill='darkgray')
             
             image.save(image_path)
+            logger.info(f"改进的占位符图像已生成: {image_path}")
             return image_path
         
         except Exception as e:
             logger.error(f"占位符生成失败: {e}")
+            # 如果连占位符都生成失败，创建一个简单的空白图像
+            try:
+                from PIL import Image
+                Image.new('RGB', (512, 512), color='white').save(image_path)
+            except:
+                pass
             return image_path
 

@@ -41,44 +41,58 @@ class ImageProcessor:
     
     def _find_font(self) -> Optional[str]:
         """
-        查找系统中可用的字体
+        查找系统中可用的字体（优先查找中文字体）
         
         Returns:
             字体路径
         """
-        # Linux系统字体路径
-        linux_font_paths = [
+        # Linux系统中文字体路径（优先级高）
+        linux_cjk_fonts = [
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansSC-Regular.otf",
+            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+            "/usr/share/fonts/truetype/arphic/uming.ttc",
+            "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        ]
+        
+        # macOS系统中文字体路径（优先级高）
+        macos_cjk_fonts = [
+            "/System/Library/Fonts/PingFang.ttc",
+            "/System/Library/Fonts/STHeiti Medium.ttc",
+            "/System/Library/Fonts/STHeiti Light.ttc",
+            "/Library/Fonts/SimHei.ttf",
+            "/Library/Fonts/Arial Unicode.ttf",
+            "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        ]
+        
+        # Windows系统中文字体路径（优先级高）
+        windows_cjk_fonts = [
+            "C:\\Windows\\Fonts\\simhei.ttf",
+            "C:\\Windows\\Fonts\\msyh.ttc",
+            "C:\\Windows\\Fonts\\simsun.ttc",
+            "C:\\Windows\\Fonts\\simkai.ttf",
+        ]
+        
+        # 英文字体作为备选（优先级低）
+        fallback_fonts = [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
-        ]
-        
-        # macOS系统字体路径
-        macos_font_paths = [
-            "/Library/Fonts/Arial.ttf",
             "/System/Library/Fonts/Helvetica.ttc",
-            "/Library/Fonts/SimHei.ttf",
-            "/Library/Fonts/STHeiti Light.ttc",
-        ]
-        
-        # Windows系统字体路径
-        windows_font_paths = [
             "C:\\Windows\\Fonts\\arial.ttf",
-            "C:\\Windows\\Fonts\\simhei.ttf",
         ]
         
-        # 组合所有路径
-        all_font_paths = linux_font_paths + macos_font_paths + windows_font_paths
+        # 按优先级查找
+        all_font_paths = linux_cjk_fonts + macos_cjk_fonts + windows_cjk_fonts + fallback_fonts
         
         for path in all_font_paths:
             if os.path.exists(path):
                 logger.info(f"找到字体: {path}")
                 return path
         
-        logger.warning("未找到合适的字体，将使用默认字体")
+        logger.warning("未找到合适的字体，将使用PIL默认字体")
         return None
     
     def add_text_to_panel(
@@ -155,12 +169,17 @@ class ImageProcessor:
         except Exception as e:
             logger.warning(f"加载字体失败: {e}")
         
-        # 使用默认字体
+        # 使用默认字体（PIL 10.0.0+支持size参数）
         try:
-            return ImageFont.load_default()
-        except:
-            logger.warning("无法加载默认字体")
-            return None
+            # 尝试使用新的load_default方法
+            return ImageFont.load_default(size=size)
+        except TypeError:
+            # 旧版本不支持size参数
+            try:
+                return ImageFont.load_default()
+            except:
+                logger.warning("无法加载默认字体")
+                return None
     
     def _draw_narration_box(
         self,
