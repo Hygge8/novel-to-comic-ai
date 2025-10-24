@@ -45,10 +45,17 @@ class NovelProcessor:
         
         # 尝试初始化OpenAI客户端
         try:
-            # 显式从环境变量获取API密钥
+            # 显式从环境变量获取API密钥和Base URL
             api_key = os.getenv("OPENAI_API_KEY")
+            base_url = os.getenv("OPENAI_BASE_URL")
+            
             if api_key:
-                self.client = OpenAI(api_key=api_key)
+                # 仅传入支持的参数，避免传入如'proxies'等意外参数
+                init_params = {"api_key": api_key}
+                if base_url:
+                    init_params["base_url"] = base_url
+                
+                self.client = OpenAI(**init_params)
                 logger.info("OpenAI客户端初始化成功")
             else:
                 logger.warning("未设置OPENAI_API_KEY环境变量")

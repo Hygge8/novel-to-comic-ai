@@ -103,9 +103,11 @@ python app.py
 #### 在.env文件中配置
 ```bash
 OPENAI_API_KEY=sk-your-api-key-here
+OPENAI_BASE_URL=https://openai.qiniu.com/v1 # 如果使用七牛云兼容API，请配置此项
 ```
 
 **注意**：
+- **OPENAI_BASE_URL**：如果您使用的是非官方的OpenAI兼容API（例如七牛云、国内代理服务等），请务必配置此项。
 - 请妥善保管API密钥，不要将其提交到版本控制系统
 - 确保账户有足够的额度
 - 如果遇到速率限制，可以在 `novel_processor.py` 中调整请求间隔
@@ -176,6 +178,7 @@ OPENAI_API_KEY=sk-your-api-key-here
 ```bash
 # OpenAI API配置
 OPENAI_API_KEY=sk-your-openai-api-key
+OPENAI_BASE_URL=https://openai.qiniu.com/v1 # 可选，如果使用非官方API
 
 # Stable Diffusion API配置
 STABLE_DIFFUSION_API=http://localhost:7860
