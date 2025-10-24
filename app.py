@@ -428,46 +428,7 @@ async def download_manga(task_id: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@app.get("/api/novels")
-async def list_novels():
-    """
-    获取用户上传的所有小说
-    
-    Returns:
-        小说列表
-    """
-    try:
-        novels = db.get_all_novels()
-        return {
-            "success": True,
-            "novels": novels,
-            "count": len(novels)
-        }
-    
-    except Exception as e:
-        logger.error(f"获取小说列表失败: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
 
-
-@app.get("/api/tasks")
-async def list_tasks():
-    """
-    获取所有生成任务
-    
-    Returns:
-        任务列表
-    """
-    try:
-        tasks = db.get_all_tasks()
-        return {
-            "success": True,
-            "tasks": tasks,
-            "count": len(tasks)
-        }
-    
-    except Exception as e:
-        logger.error(f"获取任务列表失败: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.delete("/api/novel/{novel_id}")
