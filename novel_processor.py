@@ -55,7 +55,17 @@ class NovelProcessor:
                 if base_url:
                     init_params["base_url"] = base_url
                 
+                # 临时移除代理相关的环境变量，防止它们被自动传入OpenAI客户端
+                # 这是一个临时解决方案，如果用户环境设置了代理，但客户端不支持，则需要移除
+                original_proxies = {}
+                for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]:
+                    if key in os.environ:
+                        original_proxies[key] = os.environ.pop(key)
+                
                 self.client = OpenAI(**init_params)
+                
+                # 恢复代理相关的环境变量
+                os.environ.update(original_proxies)
                 logger.info("OpenAI客户端初始化成功")
             else:
                 logger.warning("未设置OPENAI_API_KEY环境变量")
