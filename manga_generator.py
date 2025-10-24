@@ -211,58 +211,70 @@ class MangaGenerator:
             return None
     
     def _call_stability_api(self, prompt: str, output_path: str) -> Optional[str]:
-        """
-        调用Stability AI官方API
-        
-        Args:
-            prompt: 提示词
-            output_path: 输出路径
-        
-        Returns:
-            图像路径
-        """
-        try:
-            # 使用Stability AI的官方端点
-            url = "https://api.stability.ai/v1/generate"
-            
-            headers = {
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json"
-            }
-            
-            payload = {
-                "prompt": prompt,
-                "negative_prompt": "blurry, low quality, distorted",
-                "steps": 50,
-                "cfg_scale": 7.5,
-                "width": 512,
-                "height": 512,
-                "samples": 1,
-                "sampler": "k_dpmpp_2m"
-            }
-            
-            response = requests.post(url, json=payload, headers=headers, timeout=120)
-            
-            if response.status_code == 200:
-                result = response.json()
-                
-                # 保存图像
-                if "artifacts" in result and len(result["artifacts"]) > 0:
-                    import base64
-                    
-                    image_data = base64.b64decode(result["artifacts"][0]["base64"])
-                    with open(output_path, "wb") as f:
-                        f.write(image_data)
-                    
-                    logger.info(f"Stability API生成图像: {output_path}")
-                    return output_path
-            
-            logger.warning(f"Stability API返回错误: {response.status_code}")
-            return None
-        
-        except Exception as e:
-            logger.error(f"Stability API调用失败: {e}")
-            return None
+	        """
+	        调用七牛云/Stability AI 兼容 API 生成图像
+	        
+	        Args:
+	            prompt: 提示词
+	            output_path: 输出路径
+	        
+	        Returns:
+	            图像路径
+	        """
+	        try:
+	            import base64
+	            
+	            # 使用配置的API端点，默认为七牛云兼容API
+	            url = self.api_endpoint
+	            
+	            headers = {
+	                "Content-Type": "application/json",
+	                "Authorization": f"Bearer {self.api_key}"
+	            }
+	            
+	            # 七牛云 API 参数映射
+	            # 默认使用七牛云推荐的 stable-diffusion-xl-1024-v1-0
+	            model = "stable-diffusion-xl-1024-v1-0"
+	            
+	            # 构造请求体
+	            payload = {
+	                "model": model,
+	                "prompt": prompt,
+	                "negative_prompt": "blurry, low quality, distorted, ugly, bad anatomy, watermark",
+	                "width": 512,
+	                "height": 512,
+	                "samples": 1,
+	                "steps": 30,
+	                "cfg_scale": 7.0
+	            }
+	            
+	            logger.info(f"调用七牛云/兼容API: {url}")
+	            response = requests.post(url, headers=headers, json=payload, timeout=120)
+	            response.raise_for_status()
+	            
+	            data = response.json()
+	            
+	            # 七牛云 API 返回结构：data.result.images[0].base64
+	            if data.get("result") and data["result"].get("images"):
+	                base64_image = data["result"]["images"][0]["base64"]
+	                
+	                # 将base64解码为图片并保存
+	                image_data = base64.b64decode(base64_image)
+	                with open(output_path, "wb") as f:
+	                    f.write(image_data)
+	                
+	                logger.info(f"七牛云/兼容API图像生成成功: {output_path}")
+	                return output_path
+	            else:
+	                logger.error(f"七牛云/兼容API返回数据结构异常: {data}")
+	                return None
+	            
+	        except requests.exceptions.RequestException as e:
+	            logger.error(f"调用七牛云/兼容API失败: {e}")
+	            return None
+	        except Exception as e:
+	            logger.error(f"七牛云/兼容API处理失败: {e}")
+	            return None
     
     def _generate_mock_image(self, output_path: str, prompt: str) -> str:
         """
