@@ -60,13 +60,13 @@ os.makedirs("uploads", exist_ok=True)
 os.makedirs("outputs", exist_ok=True)
 os.makedirs("temp", exist_ok=True)
 
-# 挂载静态文件
-# 尝试多个可能的前端目录位置
+# 静态文件挂载将在所有API路由注册后进行
+# 这样可以确保API路由优先级高于静态文件
+frontend_path_to_mount = None
 frontend_paths = [
     "frontend/dist",
     "frontend",
-    "public",
-    "."
+    "public"
 ]
 
 for frontend_path in frontend_paths:
@@ -74,13 +74,8 @@ for frontend_path in frontend_paths:
         # 检查是否存在index.html
         index_path = os.path.join(frontend_path, "index.html")
         if os.path.exists(index_path):
-            app.mount("/", StaticFiles(directory=frontend_path, html=True), name="static")
-            logger.info(f"前端文件已挂载: {frontend_path}")
-            break
-        elif frontend_path == ".":
-            # 如果在根目录找到index.html，直接挂载
-            app.mount("/", StaticFiles(directory=".", html=True), name="static")
-            logger.info("前端文件已挂载: 当前目录")
+            frontend_path_to_mount = frontend_path
+            logger.info(f"找到前端文件目录: {frontend_path}")
             break
 
 
@@ -247,8 +242,8 @@ async def process_manga_generation(
     try:
         # 获取小说数据
         novel_data = db.get_novel(novel_id)
-        with open(novel_data["file_path"], "r", encoding="utf-8") as f:
-            novel_text = f.read()
+        # 使用novel_processor的extract_text方法，支持多种文件格式
+        novel_text = novel_processor.extract_text(novel_data["file_path"])
         
         # 更新任务状态
         db.update_task_status(task_id, "extracting", 10)
@@ -488,6 +483,12 @@ async def get_config():
     }
 
 
+# 在所有API路由注册完成后，挂载静态文件
+if frontend_path_to_mount:
+    app.mount("/", StaticFiles(directory=frontend_path_to_mount, html=True), name="static")
+    logger.info(f"静态文件已挂载: {frontend_path_to_mount}")
+
+
 if __name__ == "__main__":
     import uvicorn
     # 从环境变量获取主机和端口
@@ -495,5 +496,6 @@ if __name__ == "__main__":
     port = int(os.getenv("APP_PORT", 8000))
     debug = os.getenv("DEBUG", "false").lower() == "true"
     
+    logger.info(f"启动服务器: {host}:{port}")
     uvicorn.run(app, host=host, port=port, reload=debug)
 

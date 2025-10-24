@@ -211,70 +211,80 @@ class MangaGenerator:
             return None
     
     def _call_stability_api(self, prompt: str, output_path: str) -> Optional[str]:
-	        """
-	        调用七牛云/Stability AI 兼容 API 生成图像
-	        
-	        Args:
-	            prompt: 提示词
-	            output_path: 输出路径
-	        
-	        Returns:
-	            图像路径
-	        """
-	        try:
-	            import base64
-	            
-	            # 使用配置的API端点，默认为七牛云兼容API
-	            url = self.api_endpoint
-	            
-	            headers = {
-	                "Content-Type": "application/json",
-	                "Authorization": f"Bearer {self.api_key}"
-	            }
-	            
-	            # 七牛云 API 参数映射
-	            # 默认使用七牛云推荐的 stable-diffusion-xl-1024-v1-0
-	            model = "stable-diffusion-xl-1024-v1-0"
-	            
-	            # 构造请求体
-	            payload = {
-	                "model": model,
-	                "prompt": prompt,
-	                "negative_prompt": "blurry, low quality, distorted, ugly, bad anatomy, watermark",
-	                "width": 512,
-	                "height": 512,
-	                "samples": 1,
-	                "steps": 30,
-	                "cfg_scale": 7.0
-	            }
-	            
-	            logger.info(f"调用七牛云/兼容API: {url}")
-	            response = requests.post(url, headers=headers, json=payload, timeout=120)
-	            response.raise_for_status()
-	            
-	            data = response.json()
-	            
-	            # 七牛云 API 返回结构：data.result.images[0].base64
-	            if data.get("result") and data["result"].get("images"):
-	                base64_image = data["result"]["images"][0]["base64"]
-	                
-	                # 将base64解码为图片并保存
-	                image_data = base64.b64decode(base64_image)
-	                with open(output_path, "wb") as f:
-	                    f.write(image_data)
-	                
-	                logger.info(f"七牛云/兼容API图像生成成功: {output_path}")
-	                return output_path
-	            else:
-	                logger.error(f"七牛云/兼容API返回数据结构异常: {data}")
-	                return None
-	            
-	        except requests.exceptions.RequestException as e:
-	            logger.error(f"调用七牛云/兼容API失败: {e}")
-	            return None
-	        except Exception as e:
-	            logger.error(f"七牛云/兼容API处理失败: {e}")
-	            return None
+        """
+        调用Stability AI兼容API生成图像
+        
+        Args:
+            prompt: 提示词
+            output_path: 输出路径
+        
+        Returns:
+            图像路径
+        """
+        try:
+            import base64
+            
+            # 使用配置的API端点
+            url = self.api_endpoint
+            
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}"
+            }
+            
+            # 默认使用stable-diffusion-xl-1024-v1-0
+            model = os.getenv("SD_MODEL", "stable-diffusion-xl-1024-v1-0")
+            
+            # 构造请求体
+            payload = {
+                "model": model,
+                "prompt": prompt,
+                "negative_prompt": "blurry, low quality, distorted, ugly, bad anatomy, watermark",
+                "width": 512,
+                "height": 512,
+                "samples": 1,
+                "steps": 30,
+                "cfg_scale": 7.0
+            }
+            
+            logger.info(f"调用Stability兼容API: {url}")
+            response = requests.post(url, headers=headers, json=payload, timeout=120)
+            response.raise_for_status()
+            
+            data = response.json()
+            
+            # 处理返回的图像数据
+            # 支持多种返回格式
+            base64_image = None
+            
+            # 格式1: data.result.images[0].base64
+            if data.get("result") and data["result"].get("images"):
+                base64_image = data["result"]["images"][0].get("base64")
+            # 格式2: data.images[0]
+            elif data.get("images") and len(data["images"]) > 0:
+                base64_image = data["images"][0]
+            # 格式3: data.artifacts[0].base64
+            elif data.get("artifacts") and len(data["artifacts"]) > 0:
+                base64_image = data["artifacts"][0].get("base64")
+            
+            if base64_image:
+                # 将base64解码为图片并保存
+                image_data = base64.b64decode(base64_image)
+                with open(output_path, "wb") as f:
+                    f.write(image_data)
+                
+                logger.info(f"Stability兼容API图像生成成功: {output_path}")
+                return output_path
+            else:
+                logger.error(f"Stability兼容API返回数据结构异常: {data}")
+                return None
+            
+        except requests.exceptions.RequestException as e:
+            logger.error(f"调用Stability兼容API失败: {e}")
+            return None
+        except Exception as e:
+            logger.error(f"Stability兼容API处理失败: {e}")
+            return None
     
     def _generate_mock_image(self, output_path: str, prompt: str) -> str:
         """

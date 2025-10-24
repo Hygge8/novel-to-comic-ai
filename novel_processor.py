@@ -45,30 +45,12 @@ class NovelProcessor:
         
         # 尝试初始化OpenAI客户端
         try:
-            # 显式从环境变量获取API密钥和Base URL
-            api_key = os.getenv("OPENAI_API_KEY")
-            base_url = os.getenv("OPENAI_BASE_URL")
-            
-            if api_key:
-                # 仅传入支持的参数，避免传入如'proxies'等意外参数
-                init_params = {"api_key": api_key}
-                if base_url:
-                    init_params["base_url"] = base_url
-                
-                # 临时移除代理相关的环境变量，防止它们被自动传入OpenAI客户端
-                # 这是一个临时解决方案，如果用户环境设置了代理，但客户端不支持，则需要移除
-                original_proxies = {}
-                for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]:
-                    if key in os.environ:
-                        original_proxies[key] = os.environ.pop(key)
-                
-                self.client = OpenAI(**init_params)
-                
-                # 恢复代理相关的环境变量
-                os.environ.update(original_proxies)
+            if OpenAI:
+                # OpenAI客户端会自动从环境变量读取OPENAI_API_KEY和OPENAI_BASE_URL
+                self.client = OpenAI()
                 logger.info("OpenAI客户端初始化成功")
             else:
-                logger.warning("未设置OPENAI_API_KEY环境变量")
+                logger.warning("OpenAI库未安装")
         except Exception as e:
             logger.warning(f"OpenAI客户端初始化失败: {e}")
     
@@ -156,7 +138,7 @@ class NovelProcessor:
     ]
 }}"""
             
-            response = self.client.messages.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 max_tokens=2000,
                 messages=[
@@ -168,7 +150,7 @@ class NovelProcessor:
             )
             
             # 解析响应
-            response_text = response.content[0].text
+            response_text = response.choices[0].message.content
             
             # 尝试提取JSON
             json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
@@ -250,7 +232,7 @@ class NovelProcessor:
     "narration": "旁白文本（如果有）"
 }}"""
             
-            response = self.client.messages.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 max_tokens=1000,
                 messages=[
@@ -261,7 +243,7 @@ class NovelProcessor:
                 ]
             )
             
-            response_text = response.content[0].text
+            response_text = response.choices[0].message.content
             json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
             
             if json_match:

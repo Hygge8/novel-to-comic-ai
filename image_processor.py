@@ -269,8 +269,31 @@ class ImageProcessor:
                 image_path = panel.get("processed_image") or panel.get("image_path")
                 
                 if os.path.exists(image_path):
-                    # 添加图像
-                    img = RLImage(image_path, width=7*inch, height=5*inch)
+                    # 根据图像实际尺寸计算缩放比例，保持宽高比
+                    try:
+                        from PIL import Image as PILImage
+                        pil_img = PILImage.open(image_path)
+                        img_width, img_height = pil_img.size
+                        aspect_ratio = img_width / img_height
+                        
+                        # 设置最大宽度
+                        max_width = 6*inch
+                        max_height = 6*inch
+                        
+                        if aspect_ratio > 1:
+                            # 横图
+                            width = max_width
+                            height = width / aspect_ratio
+                        else:
+                            # 竖图或方图
+                            height = max_height
+                            width = height * aspect_ratio
+                        
+                        img = RLImage(image_path, width=width, height=height)
+                    except:
+                        # 如果无法获取尺寸，使用默认值
+                        img = RLImage(image_path, width=6*inch, height=6*inch)
+                    
                     story.append(img)
                     story.append(Spacer(1, 0.3*inch))
             
