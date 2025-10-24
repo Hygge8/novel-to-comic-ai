@@ -82,9 +82,6 @@ class Database:
             with open(novel_file, "w", encoding="utf-8") as f:
                 json.dump(novel_data, f, ensure_ascii=False, indent=2)
             
-            # 更新索引
-            self._add_to_index("novels_index.json", novel_id, novel_data)
-            
             logger.info(f"小说已保存: {novel_id}")
             return True
         
@@ -180,9 +177,6 @@ class Database:
             task_file = os.path.join(self.tasks_dir, f"{task_id}.json")
             with open(task_file, "w", encoding="utf-8") as f:
                 json.dump(task_data, f, ensure_ascii=False, indent=2)
-            
-            # 更新索引
-            self._add_to_index("tasks_index.json", task_id, task_data)
             
             logger.info(f"任务已保存: {task_id}")
             return True

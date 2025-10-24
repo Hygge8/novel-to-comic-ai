@@ -363,6 +363,38 @@ async def get_task_status(task_id: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@app.get("/api/novels")
+async def get_novels():
+    """
+    获取已上传的小说列表
+    """
+    try:
+        novels = db.get_all_novels()
+        return {
+            "success": True,
+            "novels": novels
+        }
+    except Exception as e:
+        logger.error(f"获取小说列表失败: {str(e)}")
+        raise HTTPException(status_code=500, detail="获取小说列表失败")
+
+
+@app.get("/api/tasks")
+async def get_tasks():
+    """
+    获取所有任务列表
+    """
+    try:
+        tasks = db.get_all_tasks()
+        return {
+            "success": True,
+            "tasks": tasks
+        }
+    except Exception as e:
+        logger.error(f"获取任务列表失败: {str(e)}")
+        raise HTTPException(status_code=500, detail="获取任务列表失败")
+
+
 @app.get("/api/download-manga/{task_id}")
 async def download_manga(task_id: str):
     """
