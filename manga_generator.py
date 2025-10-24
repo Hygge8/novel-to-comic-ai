@@ -26,17 +26,32 @@ class MangaGenerator:
     
     def __init__(self):
         """初始化生成器"""
-        # 七牛云API配置
-        self.qiniu_base_url = os.getenv("OPENAI_BASE_URL", "https://openai.qiniu.com/v1")
-        self.qiniu_api_key = os.getenv("OPENAI_API_KEY", "")
-        self.image_model = os.getenv("IMAGE_MODEL", "gemini-2.5-flash-image")
+        # OpenAI官方API配置
+        self.openai_api_key = os.getenv("OPENAI_API_KEY", "")
+        self.openai_base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+        
+        # 七牛云API配置（兼容旧配置）
+        self.qiniu_api_key = os.getenv("QINIU_API_KEY", "")
+        self.qiniu_base_url = os.getenv("QINIU_BASE_URL", "https://openai.qiniu.com/v1")
+        
+        # 图像模型配置
+        self.image_model = os.getenv("IMAGE_MODEL", "dall-e-3")
         
         # 备用API配置
         self.api_endpoint = os.getenv("STABLE_DIFFUSION_API", "http://localhost:7860")
         self.use_local_api = os.getenv("USE_LOCAL_SD_API", "false").lower() == "true"
-        self.api_key = os.getenv("STABILITY_API_KEY", "")
+        self.stability_api_key = os.getenv("STABILITY_API_KEY", "")
         
-        logger.info(f"漫画生成器初始化: 七牛云API={self.qiniu_base_url}, 模型={self.image_model}")
+        # 判断使用哪个API
+        self.use_qiniu = bool(self.qiniu_api_key)
+        self.use_openai = bool(self.openai_api_key)
+        
+        if self.use_qiniu:
+            logger.info(f"漫画生成器初始化: 使用七牛云API, 模型={self.image_model}")
+        elif self.use_openai:
+            logger.info(f"漫画生成器初始化: 使用OpenAI官方API, 模型={self.image_model}")
+        else:
+            logger.warning("未配置任何图像生成API密钥")
     
     def generate_panel(
         self,
@@ -98,21 +113,18 @@ class MangaGenerator:
         # 添加风格信息
         style_prompts = {
             "anime": "anime style, vibrant colors, expressive eyes, dynamic pose",
-            "realistic": "realistic style, detailed, photorealistic, high quality",
-            "sketch": "sketch style, black and white, pen drawing, artistic",
-            "default": "manga style, clean lines, professional manga art"
+            "realistic": "realistic style, detailed textures, photorealistic",
+            "sketch": "sketch style, black and white, hand-drawn lines",
+            "default": "manga style, clean lines, professional comic art"
         }
         
         style_suffix = style_prompts.get(manga_style, style_prompts["default"])
         
         # 添加构图信息
-        composition = prompt_data.get("composition", "medium shot")
+        composition = "manga panel composition, clear focal point"
         
         # 组合提示词
         full_prompt = f"{base_prompt}, {composition}, {style_suffix}, high quality, detailed, professional"
-        
-        # 添加负面提示词
-        negative_prompt = "blurry, low quality, distorted, ugly, bad anatomy, watermark"
         
         return full_prompt
     
@@ -141,11 +153,18 @@ class MangaGenerator:
             image_path = f"{output_dir}/panel_{panel_index:03d}.png"
             
             # 优先使用七牛云API
-            if self.qiniu_api_key:
+            if self.use_qiniu:
                 result = self._call_qiniu_image_api(prompt, image_path)
                 if result:
                     return result
-                logger.warning("七牛云API调用失败，尝试备用API")
+                logger.warning("七牛云API调用失败，尝试OpenAI官方API")
+            
+            # 备用：OpenAI官方API
+            if self.use_openai:
+                result = self._call_openai_image_api(prompt, image_path)
+                if result:
+                    return result
+                logger.warning("OpenAI官方API调用失败，尝试其他备用API")
             
             # 备用：本地API
             if self.use_local_api:
@@ -154,7 +173,7 @@ class MangaGenerator:
                     return result
             
             # 备用：Stability AI官方API
-            if self.api_key:
+            if self.stability_api_key:
                 result = self._call_stability_api(prompt, image_path)
                 if result:
                     return result
@@ -165,6 +184,99 @@ class MangaGenerator:
         
         except Exception as e:
             logger.error(f"API调用失败: {e}")
+            return None
+    
+    def _call_openai_image_api(self, prompt: str, output_path: str) -> Optional[str]:
+        """
+        调用OpenAI官方Images API (DALL-E)
+        
+        Args:
+            prompt: 提示词
+            output_path: 输出路径
+        
+        Returns:
+            图像路径，失败返回None
+        """
+        try:
+            import base64
+            from PIL import Image
+            import io
+            
+            url = f"{self.openai_base_url}/images/generations"
+            
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.openai_api_key}"
+            }
+            
+            # 构造请求体
+            # DALL-E 3 支持的尺寸: 1024x1024, 1792x1024, 1024x1792
+            # DALL-E 2 支持的尺寸: 256x256, 512x512, 1024x1024
+            payload = {
+                "model": self.image_model,
+                "prompt": prompt,
+                "n": 1,
+                "size": "1024x1024",
+                "response_format": "b64_json"  # 返回Base64编码
+            }
+            
+            # DALL-E 3 特有参数
+            if "dall-e-3" in self.image_model.lower():
+                payload["quality"] = "standard"  # standard 或 hd
+                payload["style"] = "vivid"  # vivid 或 natural
+            
+            logger.info(f"调用OpenAI Images API: {url}")
+            logger.debug(f"请求参数: model={self.image_model}, size=1024x1024")
+            
+            # 调用API
+            response = requests.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=120  # 图像生成可能需要较长时间
+            )
+            
+            # 检查响应
+            if response.status_code == 200:
+                result = response.json()
+                logger.debug(f"API响应: {json.dumps(result, ensure_ascii=False)[:200]}")
+                
+                # 提取Base64编码的图像数据
+                if "data" in result and len(result["data"]) > 0:
+                    b64_json = result["data"][0].get("b64_json")
+                    
+                    if b64_json:
+                        # 解码Base64并保存图像
+                        image_data = base64.b64decode(b64_json)
+                        image = Image.open(io.BytesIO(image_data))
+                        
+                        # 调整到漫画需要的尺寸
+                        image = image.resize((512, 512), Image.Resampling.LANCZOS)
+                        image.save(output_path)
+                        
+                        logger.info(f"OpenAI API生成图像成功: {output_path}")
+                        
+                        # 记录修订后的提示词（DALL-E 3会自动优化提示词）
+                        if "revised_prompt" in result["data"][0]:
+                            revised = result["data"][0]["revised_prompt"]
+                            logger.debug(f"修订后的提示词: {revised[:100]}...")
+                        
+                        return output_path
+                    else:
+                        logger.error("响应中没有b64_json字段")
+                else:
+                    logger.error("响应中没有data字段")
+            else:
+                error_msg = response.text
+                logger.error(f"OpenAI API返回错误: {response.status_code} - {error_msg}")
+            
+            return None
+        
+        except requests.exceptions.Timeout:
+            logger.error("OpenAI API请求超时")
+            return None
+        except Exception as e:
+            logger.error(f"调用OpenAI API失败: {e}")
             return None
     
     def _call_qiniu_image_api(self, prompt: str, output_path: str) -> Optional[str]:
@@ -195,7 +307,8 @@ class MangaGenerator:
                 "model": self.image_model,
                 "prompt": prompt,
                 "n": 1,
-                "size": "1024x1024"  # 使用标准尺寸
+                "size": "1024x1024",
+                "response_format": "b64_json"
             }
             
             logger.info(f"调用七牛云文生图API: {url}")
@@ -206,7 +319,7 @@ class MangaGenerator:
                 url,
                 headers=headers,
                 json=payload,
-                timeout=120  # 图像生成可能需要较长时间
+                timeout=120
             )
             
             # 检查响应
@@ -250,13 +363,8 @@ class MangaGenerator:
         except requests.exceptions.Timeout:
             logger.error("七牛云API请求超时")
             return None
-        except requests.exceptions.RequestException as e:
-            logger.error(f"七牛云API网络请求失败: {e}")
-            return None
         except Exception as e:
-            logger.error(f"七牛云API调用异常: {e}")
-            import traceback
-            logger.error(traceback.format_exc())
+            logger.error(f"调用七牛云API失败: {e}")
             return None
     
     def _call_local_sd_api(self, prompt: str, output_path: str) -> Optional[str]:
@@ -268,38 +376,28 @@ class MangaGenerator:
             output_path: 输出路径
         
         Returns:
-            图像路径
+            图像路径，失败返回None
         """
         try:
-            # 检查本地API是否可用
-            try:
-                requests.get(f"{self.api_endpoint}/api/sd-models", timeout=2)
-            except:
-                logger.warning(f"本地API {self.api_endpoint} 不可用")
-                return None
+            url = f"{self.api_endpoint}/sdapi/v1/txt2img"
             
-            # 构建请求
             payload = {
                 "prompt": prompt,
-                "negative_prompt": "blurry, low quality, distorted",
-                "steps": 20,
-                "cfg_scale": 7.5,
+                "negative_prompt": "blurry, low quality, distorted, ugly, bad anatomy",
+                "steps": 30,
+                "cfg_scale": 7,
                 "width": 512,
                 "height": 512,
                 "sampler_name": "DPM++ 2M Karras"
             }
             
-            # 调用API
-            response = requests.post(
-                f"{self.api_endpoint}/sdapi/v1/txt2img",
-                json=payload,
-                timeout=120
-            )
+            logger.info(f"调用本地SD API: {url}")
+            
+            response = requests.post(url, json=payload, timeout=60)
             
             if response.status_code == 200:
                 result = response.json()
                 
-                # 保存图像
                 if "images" in result and len(result["images"]) > 0:
                     import base64
                     from PIL import Image
@@ -309,90 +407,79 @@ class MangaGenerator:
                     image = Image.open(io.BytesIO(image_data))
                     image.save(output_path)
                     
-                    logger.info(f"本地API生成图像: {output_path}")
+                    logger.info(f"本地SD API生成图像成功: {output_path}")
                     return output_path
+            else:
+                logger.error(f"本地SD API返回错误: {response.status_code}")
             
-            logger.warning(f"本地API返回错误: {response.status_code}")
             return None
         
         except Exception as e:
-            logger.error(f"本地API调用失败: {e}")
+            logger.error(f"调用本地SD API失败: {e}")
             return None
     
     def _call_stability_api(self, prompt: str, output_path: str) -> Optional[str]:
         """
-        调用Stability AI兼容API生成图像
+        调用Stability AI官方API
         
         Args:
             prompt: 提示词
             output_path: 输出路径
         
         Returns:
-            图像路径
+            图像路径，失败返回None
         """
         try:
-            import base64
-            
-            # 使用配置的API端点
-            url = self.api_endpoint
+            url = "https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image"
             
             headers = {
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}"
+                "Authorization": f"Bearer {self.stability_api_key}"
             }
             
-            # 默认使用stable-diffusion-xl-1024-v1-0
-            model = os.getenv("SD_MODEL", "stable-diffusion-xl-1024-v1-0")
-            
-            # 构造请求体
             payload = {
-                "model": model,
-                "prompt": prompt,
-                "negative_prompt": "blurry, low quality, distorted, ugly, bad anatomy, watermark",
-                "width": 512,
+                "text_prompts": [
+                    {
+                        "text": prompt,
+                        "weight": 1
+                    },
+                    {
+                        "text": "blurry, low quality, distorted",
+                        "weight": -1
+                    }
+                ],
+                "cfg_scale": 7,
                 "height": 512,
+                "width": 512,
                 "samples": 1,
-                "steps": 30,
-                "cfg_scale": 7.0
+                "steps": 30
             }
             
-            logger.info(f"调用Stability兼容API: {url}")
-            response = requests.post(url, headers=headers, json=payload, timeout=120)
-            response.raise_for_status()
+            logger.info(f"调用Stability AI API: {url}")
             
-            data = response.json()
+            response = requests.post(url, headers=headers, json=payload, timeout=60)
             
-            # 处理返回的图像数据
-            # 支持多种返回格式
-            base64_image = None
-            
-            # 格式1: data.result.images[0].base64
-            if data.get("result") and data["result"].get("images"):
-                base64_image = data["result"]["images"][0].get("base64")
-            # 格式2: data.images[0]
-            elif data.get("images") and len(data["images"]) > 0:
-                base64_image = data["images"][0]
-            # 格式3: data.artifacts[0].base64
-            elif data.get("artifacts") and len(data["artifacts"]) > 0:
-                base64_image = data["artifacts"][0].get("base64")
-            
-            if base64_image:
-                # 将base64解码为图片并保存
-                image_data = base64.b64decode(base64_image)
-                with open(output_path, "wb") as f:
-                    f.write(image_data)
+            if response.status_code == 200:
+                result = response.json()
                 
-                logger.info(f"Stability兼容API图像生成成功: {output_path}")
-                return output_path
+                if "artifacts" in result and len(result["artifacts"]) > 0:
+                    import base64
+                    from PIL import Image
+                    import io
+                    
+                    image_data = base64.b64decode(result["artifacts"][0]["base64"])
+                    image = Image.open(io.BytesIO(image_data))
+                    image.save(output_path)
+                    
+                    logger.info(f"Stability AI API生成图像成功: {output_path}")
+                    return output_path
             else:
-                logger.error(f"Stability兼容API返回数据结构异常: {data}")
-                return None
+                logger.error(f"Stability AI API返回错误: {response.status_code}")
             
-        except requests.exceptions.RequestException as e:
-            logger.error(f"调用Stability兼容API失败: {e}")
             return None
+        
         except Exception as e:
-            logger.error(f"Stability兼容API处理失败: {e}")
+            logger.error(f"调用Stability AI API失败: {e}")
             return None
     
     def _generate_mock_image(self, output_path: str, prompt: str) -> str:
@@ -409,39 +496,40 @@ class MangaGenerator:
         try:
             from PIL import Image, ImageDraw, ImageFont
             
-            # 创建图像
-            width, height = 512, 512
-            image = Image.new('RGB', (width, height), color='white')
+            # 创建一个简单的占位符图像
+            image = Image.new('RGB', (512, 512), color=(240, 240, 240))
             draw = ImageDraw.Draw(image)
             
-            # 绘制背景
-            import random
-            bg_color = (
-                random.randint(200, 255),
-                random.randint(200, 255),
-                random.randint(200, 255)
-            )
-            draw.rectangle([0, 0, width, height], fill=bg_color)
+            # 绘制边框
+            draw.rectangle([10, 10, 502, 502], outline=(200, 200, 200), width=2)
             
-            # 绘制简单的边框和文字
-            draw.rectangle([10, 10, width-10, height-10], outline='black', width=2)
+            # 添加文字
+            try:
+                font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20)
+            except:
+                font = ImageFont.load_default()
             
-            # 添加提示词文本
-            text = prompt[:50] + "..." if len(prompt) > 50 else prompt
-            draw.text((20, 20), text, fill='black')
+            text = "Mock Image\n(API not available)"
+            bbox = draw.textbbox((0, 0), text, font=font)
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            
+            position = ((512 - text_width) // 2, (512 - text_height) // 2)
+            draw.text(position, text, fill=(100, 100, 100), font=font)
             
             # 保存图像
             image.save(output_path)
-            logger.info(f"模拟图像生成: {output_path}")
+            logger.info(f"生成模拟图像: {output_path}")
+            
             return output_path
         
         except Exception as e:
-            logger.error(f"模拟图像生成失败: {e}")
-            return None
+            logger.error(f"生成模拟图像失败: {e}")
+            return output_path
     
     def _generate_placeholder(self, task_id: str, panel_index: int, prompt: str) -> str:
         """
-        生成改进的占位符图像（带有简单的视觉元素）
+        生成占位符图像
         
         Args:
             task_id: 任务ID
@@ -449,64 +537,76 @@ class MangaGenerator:
             prompt: 提示词
         
         Returns:
-            图像路径
+            占位符图像路径
         """
-        output_dir = f"outputs/{task_id}"
-        os.makedirs(output_dir, exist_ok=True)
-        
-        image_path = f"{output_dir}/panel_{panel_index:03d}.png"
-        
         try:
             from PIL import Image, ImageDraw, ImageFont
-            import random
+            import textwrap
             
-            # 创建图像
-            width, height = 512, 512
+            output_dir = f"outputs/{task_id}"
+            os.makedirs(output_dir, exist_ok=True)
+            output_path = f"{output_dir}/panel_{panel_index:03d}.png"
             
-            # 使用渐变背景而不是纯灰色
-            image = Image.new('RGB', (width, height), color='white')
+            # 创建占位符图像
+            image = Image.new('RGB', (512, 512), color=(245, 245, 250))
             draw = ImageDraw.Draw(image)
             
             # 绘制渐变背景
-            for y in range(height):
-                color_value = int(200 + (y / height) * 55)
-                draw.line([(0, y), (width, y)], fill=(color_value, color_value, color_value))
+            for y in range(512):
+                color_value = int(245 - (y / 512) * 30)
+                draw.line([(0, y), (512, y)], fill=(color_value, color_value, color_value + 5))
             
-            # 绘制边框
-            draw.rectangle([10, 10, width-10, height-10], outline='black', width=3)
+            # 绘制装饰性边框
+            draw.rectangle([20, 20, 492, 492], outline=(150, 150, 200), width=3)
+            draw.rectangle([25, 25, 487, 487], outline=(180, 180, 220), width=1)
             
-            # 绘制一些简单的装饰元素
-            # 绘制一个简单的人物轮廓（圆形头部+身体）
-            center_x = width // 2
-            center_y = height // 2
+            # 添加图标
+            icon_center = (256, 180)
+            icon_radius = 40
+            draw.ellipse([icon_center[0] - icon_radius, icon_center[1] - icon_radius,
+                         icon_center[0] + icon_radius, icon_center[1] + icon_radius],
+                        fill=(200, 200, 230), outline=(150, 150, 200), width=2)
             
-            # 头部
-            draw.ellipse([center_x-40, center_y-80, center_x+40, center_y], outline='darkgray', width=2)
-            # 身体
-            draw.line([center_x, center_y, center_x, center_y+80], fill='darkgray', width=3)
-            # 手臂
-            draw.line([center_x, center_y+20, center_x-40, center_y+60], fill='darkgray', width=2)
-            draw.line([center_x, center_y+20, center_x+40, center_y+60], fill='darkgray', width=2)
+            # 绘制图像图标
+            draw.line([icon_center[0] - 20, icon_center[1] + 10,
+                      icon_center[0] - 10, icon_center[1],
+                      icon_center[0], icon_center[1] + 10,
+                      icon_center[0] + 10, icon_center[1] - 10,
+                      icon_center[0] + 20, icon_center[1] + 10],
+                     fill=(100, 100, 150), width=3)
             
-            # 绘制文字
-            draw.text((30, 30), f"Panel {panel_index}", fill='black')
-            draw.text((30, 460), "(Image generation failed)", fill='gray')
+            # 添加文字
+            try:
+                title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
+                text_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 14)
+            except:
+                title_font = ImageFont.load_default()
+                text_font = ImageFont.load_default()
             
-            # 添加提示词的简短描述
-            prompt_preview = prompt[:40] + "..." if len(prompt) > 40 else prompt
-            draw.text((30, 480), prompt_preview, fill='darkgray')
+            # 标题
+            title = f"Panel #{panel_index + 1}"
+            bbox = draw.textbbox((0, 0), title, font=title_font)
+            title_width = bbox[2] - bbox[0]
+            draw.text(((512 - title_width) // 2, 250), title, fill=(80, 80, 120), font=title_font)
             
-            image.save(image_path)
-            logger.info(f"改进的占位符图像已生成: {image_path}")
-            return image_path
+            # 提示词（换行显示）
+            wrapped_prompt = textwrap.fill(prompt[:100], width=40)
+            draw.text((50, 300), wrapped_prompt, fill=(120, 120, 150), font=text_font)
+            
+            # 底部说明
+            note = "Image generation unavailable"
+            bbox = draw.textbbox((0, 0), note, font=text_font)
+            note_width = bbox[2] - bbox[0]
+            draw.text(((512 - note_width) // 2, 450), note, fill=(150, 150, 180), font=text_font)
+            
+            # 保存图像
+            image.save(output_path)
+            logger.info(f"生成占位符图像: {output_path}")
+            
+            return output_path
         
         except Exception as e:
-            logger.error(f"占位符生成失败: {e}")
-            # 如果连占位符都生成失败，创建一个简单的空白图像
-            try:
-                from PIL import Image
-                Image.new('RGB', (512, 512), color='white').save(image_path)
-            except:
-                pass
-            return image_path
+            logger.error(f"生成占位符图像失败: {e}")
+            # 如果占位符生成也失败，返回一个简单的图像
+            return self._generate_mock_image(output_path, prompt)
 
