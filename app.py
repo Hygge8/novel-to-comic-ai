@@ -86,6 +86,44 @@ async def startup_event():
     logger.info("应用启动完成")
 
 
+@app.get("/")
+async def root():
+    """
+    根路径 - API信息和文档
+    """
+    return {
+        "name": "小说漫画生成应用",
+        "version": "1.0.0",
+        "description": "将小说文本自动转化为漫画的AI应用",
+        "status": "running",
+        "api_docs": "/docs",
+        "api_endpoints": {
+            "health": "/api/health",
+            "upload_novel": "POST /api/upload-novel",
+            "generate_manga": "POST /api/generate-manga",
+            "get_task_status": "GET /api/task-status/{task_id}",
+            "download_manga": "GET /api/download-manga/{task_id}",
+            "get_novels": "GET /api/novels",
+            "get_tasks": "GET /api/tasks",
+            "delete_novel": "DELETE /api/novel/{novel_id}",
+            "config": "GET /api/config"
+        },
+        "features": [
+            "支持TXT、DOCX、PDF格式小说上传",
+            "智能提取小说情节和分镜",
+            "使用AI生成漫画分镜图像",
+            "支持多种漫画风格（动漫、写实、素描）",
+            "自动生成PDF漫画文件"
+        ],
+        "powered_by": [
+            "FastAPI",
+            "OpenAI API (七牛云)",
+            "Gemini 2.5 Flash Image",
+            "PIL/Pillow"
+        ]
+    }
+
+
 @app.get("/api/health")
 async def health_check():
     """健康检查端点"""
