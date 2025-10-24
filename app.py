@@ -86,8 +86,8 @@ async def startup_event():
     logger.info("应用启动完成")
 
 
-@app.get("/")
-async def root():
+@app.get("/api")
+async def api_info():
     """
     根路径 - API信息和文档
     """
@@ -97,6 +97,7 @@ async def root():
         "description": "将小说文本自动转化为漫画的AI应用",
         "status": "running",
         "api_docs": "/docs",
+        "frontend": "/",
         "api_endpoints": {
             "health": "/api/health",
             "upload_novel": "POST /api/upload-novel",
@@ -380,14 +381,36 @@ async def get_task_status(task_id: str):
         if not task_data:
             raise HTTPException(status_code=404, detail="任务不存在")
         
-        return {
+        # 获取任务结果（如果已完成）
+        task_result = db.get_task_result(task_id) if task_data.get("status") == "completed" else None
+        
+        # 构建响应数据
+        response_data = {
             "success": True,
             "task_id": task_id,
             "status": task_data.get("status"),
             "progress": task_data.get("progress", 0),
             "error": task_data.get("error"),
-            "panels_count": len(task_data.get("panels", []))
+            "panels_count": len(task_data.get("panels", [])),
+            "novel_title": task_data.get("novel_title", ""),
+            "manga_style": task_data.get("manga_style", "default")
         }
+        
+        # 如果任务已完成，返回分镜图像路径
+        if task_result and task_result.get("panels"):
+            # 转换图像路径为URL
+            panels_urls = []
+            for panel in task_result["panels"]:
+                image_path = panel.get("processed_image") or panel.get("image_path")
+                if image_path:
+                    # 转换为相对URL
+                    relative_path = image_path.replace("outputs/", "/outputs/")
+                    panels_urls.append(relative_path)
+            
+            response_data["panels"] = panels_urls
+            response_data["output_pdf"] = task_result.get("output_pdf", "").replace("outputs/", "/outputs/")
+        
+        return response_data
     
     except HTTPException:
         raise
@@ -522,6 +545,12 @@ async def get_config():
 
 
 # 在所有API路由注册完成后，挂载静态文件
+
+# 挂载outputs目录，用于访问生成的图像
+if os.path.exists("outputs"):
+    app.mount("/outputs", StaticFiles(directory="outputs"), name="outputs")
+    logger.info("输出目录已挂载: /outputs")
+
 if frontend_path_to_mount:
     app.mount("/", StaticFiles(directory=frontend_path_to_mount, html=True), name="static")
     logger.info(f"静态文件已挂载: {frontend_path_to_mount}")
