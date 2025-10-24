@@ -112,66 +112,48 @@ OPENAI_BASE_URL=https://openai.qiniu.com/v1 # 如果使用七牛云兼容API，�
 - 确保账户有足够的额度
 - 如果遇到速率限制，可以在 `novel_processor.py` 中调整请求间隔
 
-### 2. Stable Diffusion API 配置
+### 2. 图像生成 API 配置
 
-有两种方式使用Stable Diffusion：
+有三种方式配置图像生成服务：
 
-#### 选项 A：本地部署（推荐用于开发）
+#### 选项 1: 七牛云文生图 API (推荐)
+七牛云提供了兼容 Stability AI 的文生图 API，性能稳定，推荐使用。
 
-**优点**：
-- 无需支付API费用
-- 完全控制生成参数
-- 可以使用自定义模型
+在.env文件中配置:
+```bash
+# 七牛云 API 端点
+STABLE_DIFFUSION_API=https://ai.qiniu.com/v1/image/generate/text-to-image
+USE_LOCAL_SD_API=false
+# 七牛云 API 密钥（作为 Bearer Token）
+STABILITY_API_KEY=sk-your-qiniu-ai-api-key
+```
+**注意**: 请确保 `STABILITY_API_KEY` 填写的是您在七牛云控制台获取的 AI 推理 API Key。
 
-**步骤**：
+#### 选项 2: 本地 Stable Diffusion WebUI (Automatic1111)
+如果您的本地运行了Stable Diffusion WebUI，并且开启了API，您可以使用此选项。
 
-1. **安装Stable Diffusion WebUI**
-   ```bash
-   git clone https://github.com/AUTOMATIC1111/stable-diffusion-webui.git
-   cd stable-diffusion-webui
-   ```
+在.env文件中配置:
+```bash
+STABLE_DIFFUSION_API=http://localhost:7860
+USE_LOCAL_SD_API=true
+# STABILITY_API_KEY 无需配置
+```
+**注意**: 确保您的WebUI API地址正确，并且可以从应用访问。
 
-2. **启动WebUI（Linux/macOS）**
-   ```bash
-   ./webui.sh --api --listen 0.0.0.0
-   ```
+#### 选项 3: Stability AI 官方 API
+如果您有Stability AI的官方API密钥，可以使用此选项。
 
-3. **启动WebUI（Windows）**
-   ```bash
-   webui.bat --api --listen 0.0.0.0
-   ```
+在.env文件中配置:
+```bash
+STABLE_DIFFUSION_API=https://api.stability.ai/v1/generate
+USE_LOCAL_SD_API=false
+STABILITY_API_KEY=sk-your-stability-api-key
+```
+**注意**: 此选项需要付费，请注意API使用量。
 
-4. **在.env文件中配置**
-   ```bash
-   STABLE_DIFFUSION_API=http://localhost:7860
-   USE_LOCAL_SD_API=true
-   ```
 
-5. **验证连接**
-   ```bash
-   curl http://localhost:7860/api/sd-models
-   ```
 
-#### 选项 B：Stability AI 官方API（推荐用于生产）
 
-**优点**：
-- 无需本地部署
-- 自动更新模型
-- 专业支持
-
-**步骤**：
-
-1. **获取API密钥**
-   - 访问 [Stability AI官网](https://platform.stability.ai/)
-   - 注册账户
-   - 创建API密钥
-
-2. **在.env文件中配置**
-   ```bash
-   STABILITY_API_KEY=sk-your-stability-api-key
-   STABLE_DIFFUSION_API=https://api.stability.ai/v1/generate
-   USE_LOCAL_SD_API=false
-   ```
 
 ### 3. 完整的.env配置示例
 
@@ -180,12 +162,10 @@ OPENAI_BASE_URL=https://openai.qiniu.com/v1 # 如果使用七牛云兼容API，�
 OPENAI_API_KEY=sk-your-openai-api-key
 OPENAI_BASE_URL=https://openai.qiniu.com/v1 # 可选，如果使用非官方API
 
-# Stable Diffusion API配置
-STABLE_DIFFUSION_API=http://localhost:7860
-USE_LOCAL_SD_API=true
-
-# Stability AI官方API配置（可选）
-STABILITY_API_KEY=sk-your-stability-api-key
+# 图像生成 API 配置 (七牛云示例)
+STABLE_DIFFUSION_API=https://ai.qiniu.com/v1/image/generate/text-to-image
+USE_LOCAL_SD_API=false
+STABILITY_API_KEY=sk-your-qiniu-ai-api-key
 
 # 应用配置
 APP_HOST=0.0.0.0
