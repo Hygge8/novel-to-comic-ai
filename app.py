@@ -199,20 +199,23 @@ async def upload_novel(
         raise HTTPException(status_code=400, detail=str(e))
 
 
+class GenerateMangaRequest(BaseModel):
+    """生成漫画请求模型"""
+    novel_id: str
+    manga_style: str = "default"
+    panels_count: Optional[int] = None
+
+
 @app.post("/api/generate-manga")
 async def generate_manga(
-    novel_id: str,
-    manga_style: str = "default",
-    num_panels: Optional[int] = None,
-    background_tasks: BackgroundTasks = None
+    request: GenerateMangaRequest,
+    background_tasks: BackgroundTasks
 ):
     """
     生成漫画
     
     Args:
-        novel_id: 小说ID
-        manga_style: 漫画风格 (default, anime, realistic, sketch)
-        num_panels: 生成的分镜数量 (如果为None则自动判断)
+        request: 生成请求对象
     
     Returns:
         task_id: 生成任务ID
@@ -220,7 +223,7 @@ async def generate_manga(
     """
     try:
         # 验证小说是否存在
-        novel_data = db.get_novel(novel_id)
+        novel_data = db.get_novel(request.novel_id)
         if not novel_data:
             raise HTTPException(status_code=404, detail="小说不存在")
         
@@ -230,8 +233,10 @@ async def generate_manga(
         # 创建任务记录
         task_data = {
             "task_id": task_id,
-            "novel_id": novel_id,
-            "manga_style": manga_style,
+            "novel_id": request.novel_id,
+            "novel_title": novel_data.get("title", ""),
+            "manga_style": request.manga_style,
+            "panels_count": request.panels_count or 6,
             "status": "processing",
             "progress": 0,
             "start_time": datetime.now().isoformat(),
@@ -240,17 +245,13 @@ async def generate_manga(
         db.save_task(task_data)
         
         # 后台处理漫画生成
-        if background_tasks:
-            background_tasks.add_task(
-                process_manga_generation,
-                task_id,
-                novel_id,
-                manga_style,
-                num_panels
-            )
-        else:
-            # 同步处理（用于测试）
-            await process_manga_generation(task_id, novel_id, manga_style, num_panels)
+        background_tasks.add_task(
+            process_manga_generation,
+            task_id,
+            request.novel_id,
+            request.manga_style,
+            request.panels_count
+        )
         
         logger.info(f"漫画生成任务创建: {task_id}")
         
