@@ -3,7 +3,7 @@
 主要功能：文本处理、分镜生成、图像处理、用户管理
 """
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Form
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -60,29 +60,6 @@ os.makedirs("uploads", exist_ok=True)
 os.makedirs("outputs", exist_ok=True)
 os.makedirs("temp", exist_ok=True)
 
-# 挂载静态文件
-# 尝试多个可能的前端目录位置
-frontend_paths = [
-    "frontend/dist",
-    "frontend",
-    "public",
-    "."
-]
-
-for frontend_path in frontend_paths:
-    if os.path.exists(frontend_path):
-        # 检查是否存在index.html
-        index_path = os.path.join(frontend_path, "index.html")
-        if os.path.exists(index_path):
-            app.mount("/", StaticFiles(directory=frontend_path, html=True), name="static")
-            logger.info(f"前端文件已挂载: {frontend_path}")
-            break
-        elif frontend_path == ".":
-            # 如果在根目录找到index.html，直接挂载
-            app.mount("/", StaticFiles(directory=".", html=True), name="static")
-            logger.info("前端文件已挂载: 当前目录")
-            break
-
 
 @app.on_event("startup")
 async def startup_event():
@@ -98,7 +75,6 @@ async def health_check():
         "status": "ok",
         "timestamp": datetime.now().isoformat(),
         "services": {
-            "database": db.check_connection(),
             "novel_processor": True,
             "manga_generator": True,
             "image_processor": True
@@ -109,8 +85,8 @@ async def health_check():
 @app.post("/api/upload-novel")
 async def upload_novel(
     file: UploadFile = File(...),
-    title: str = "未命名作品",
-    author: str = "未知作者"
+    title: str = Form("未命名作品"),
+    author: str = Form("未知作者")
 ):
     """
     上传小说文件
@@ -121,15 +97,27 @@ async def upload_novel(
         author: 作者名称
     
     Returns:
-        novel_id: 小说唯一标识
-        status: 上传状态
+        上传结果和小说ID
     """
     try:
+        # 验证文件类型
+        allowed_extensions = [".txt", ".docx", ".pdf"]
+        file_ext = os.path.splitext(file.filename)[1].lower()
+        
+        if file_ext not in allowed_extensions:
+            raise HTTPException(
+                status_code=400,
+                detail=f"不支持的文件格式。支持的格式: {', '.join(allowed_extensions)}"
+            )
+        
         # 生成唯一ID
         novel_id = str(uuid.uuid4())
         
         # 保存文件
-        file_path = f"uploads/{novel_id}_{file.filename}"
+        upload_dir = "uploads"
+        os.makedirs(upload_dir, exist_ok=True)
+        file_path = os.path.join(upload_dir, f"{novel_id}{file_ext}")
+        
         with open(file_path, "wb") as f:
             content = await file.read()
             f.write(content)
@@ -137,198 +125,153 @@ async def upload_novel(
         # 提取文本内容
         text_content = novel_processor.extract_text(file_path)
         
+        if not text_content or len(text_content.strip()) < 10:
+            os.remove(file_path)
+            raise HTTPException(status_code=400, detail="文件内容为空或过短")
+        
         # 保存到数据库
         novel_data = {
-            "novel_id": novel_id,
+            "id": novel_id,
             "title": title,
             "author": author,
+            "filename": file.filename,
             "file_path": file_path,
-            "text_length": len(text_content),
+            "content": text_content[:1000],  # 只保存前1000字符作为预览
+            "word_count": len(text_content),
             "upload_time": datetime.now().isoformat(),
             "status": "uploaded"
         }
+        
         db.save_novel(novel_data)
         
-        logger.info(f"小说上传成功: {novel_id}")
+        logger.info(f"小说上传成功: {novel_id} - {title}")
         
         return {
             "success": True,
             "novel_id": novel_id,
             "title": title,
             "author": author,
-            "text_length": len(text_content),
+            "word_count": len(text_content),
             "message": "小说上传成功"
         }
     
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"上传失败: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=f"上传失败: {str(e)}")
 
 
 @app.post("/api/generate-manga")
 async def generate_manga(
-    novel_id: str,
-    manga_style: str = "default",
-    num_panels: Optional[int] = None,
-    background_tasks: BackgroundTasks = None
+    background_tasks: BackgroundTasks,
+    novel_id: str = Form(...),
+    style: str = Form("anime"),
+    panels_per_page: int = Form(4)
 ):
     """
     生成漫画
     
     Args:
         novel_id: 小说ID
-        manga_style: 漫画风格 (default, anime, realistic, sketch)
-        num_panels: 生成的分镜数量 (如果为None则自动判断)
+        style: 漫画风格
+        panels_per_page: 每页分镜数
     
     Returns:
-        task_id: 生成任务ID
-        status: 任务状态
+        任务ID和状态
     """
     try:
         # 验证小说是否存在
-        novel_data = db.get_novel(novel_id)
-        if not novel_data:
+        novel = db.get_novel(novel_id)
+        if not novel:
             raise HTTPException(status_code=404, detail="小说不存在")
         
-        # 生成任务ID
+        # 创建任务
         task_id = str(uuid.uuid4())
-        
-        # 创建任务记录
         task_data = {
-            "task_id": task_id,
+            "id": task_id,
             "novel_id": novel_id,
-            "manga_style": manga_style,
-            "status": "processing",
+            "novel_title": novel.get("title", "未命名"),
+            "style": style,
+            "panels_per_page": panels_per_page,
+            "status": "pending",
             "progress": 0,
-            "start_time": datetime.now().isoformat(),
-            "panels": []
+            "created_time": datetime.now().isoformat(),
+            "updated_time": datetime.now().isoformat()
         }
+        
         db.save_task(task_data)
         
-        # 后台处理漫画生成
-        if background_tasks:
-            background_tasks.add_task(
-                process_manga_generation,
-                task_id,
-                novel_id,
-                manga_style,
-                num_panels
-            )
-        else:
-            # 同步处理（用于测试）
-            await process_manga_generation(task_id, novel_id, manga_style, num_panels)
+        # 后台任务生成漫画
+        background_tasks.add_task(
+            process_manga_generation,
+            task_id=task_id,
+            novel_id=novel_id,
+            style=style,
+            panels_per_page=panels_per_page
+        )
         
         logger.info(f"漫画生成任务创建: {task_id}")
         
         return {
             "success": True,
             "task_id": task_id,
-            "novel_id": novel_id,
-            "status": "processing",
-            "message": "漫画生成任务已创建，正在处理中..."
+            "message": "漫画生成任务已创建"
         }
     
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"生成失败: {str(e)}")
+        logger.error(f"创建任务失败: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
 
 
 async def process_manga_generation(
     task_id: str,
     novel_id: str,
-    manga_style: str,
-    num_panels: Optional[int]
+    style: str,
+    panels_per_page: int
 ):
     """
     后台处理漫画生成
     """
     try:
-        # 获取小说数据
-        novel_data = db.get_novel(novel_id)
-        with open(novel_data["file_path"], "r", encoding="utf-8") as f:
-            novel_text = f.read()
-        
         # 更新任务状态
-        db.update_task_status(task_id, "extracting", 10)
+        db.update_task_status(task_id, "processing", 10)
         
-        # 第一步：提取情节和生成分镜描述
-        logger.info(f"[{task_id}] 开始提取情节...")
-        plot_data = novel_processor.extract_plot(novel_text, num_panels)
+        # 获取小说内容
+        novel = db.get_novel(novel_id)
+        novel_text = novel_processor.extract_text(novel["file_path"])
         
-        db.update_task_status(task_id, "generating_prompts", 30)
+        # 分析小说结构
+        db.update_task_status(task_id, "processing", 20)
+        scenes = novel_processor.analyze_novel(novel_text)
         
-        # 第二步：生成分镜提示词
-        logger.info(f"[{task_id}] 开始生成分镜提示词...")
-        panel_prompts = novel_processor.generate_panel_prompts(plot_data, manga_style)
-        
-        db.update_task_status(task_id, "generating_images", 50)
-        
-        # 第三步：生成漫画图像
-        logger.info(f"[{task_id}] 开始生成漫画图像...")
+        # 生成分镜
+        db.update_task_status(task_id, "processing", 40)
         panels = []
-        for i, prompt_data in enumerate(panel_prompts):
-            progress = 50 + int((i / len(panel_prompts)) * 30)
-            db.update_task_status(task_id, "generating_images", progress)
-            
-            # 生成图像
-            image_path = manga_generator.generate_panel(
-                prompt_data,
-                task_id,
-                i,
-                manga_style
-            )
-            
-            panels.append({
-                "index": i,
-                "image_path": image_path,
-                "dialogue": prompt_data.get("dialogue", ""),
-                "narration": prompt_data.get("narration", "")
-            })
+        for i, scene in enumerate(scenes[:10]):  # 限制为前10个场景
+            panel = manga_generator.generate_scene(scene, style)
+            if panel:
+                panels.append(panel)
+            progress = 40 + int((i + 1) / min(len(scenes), 10) * 40)
+            db.update_task_status(task_id, "processing", progress)
         
-        db.update_task_status(task_id, "processing_images", 80)
+        # 合成漫画
+        db.update_task_status(task_id, "processing", 90)
+        output_path = f"outputs/manga_{task_id}.pdf"
+        image_processor.create_manga_pdf(panels, output_path)
         
-        # 第四步：图像后处理和排版
-        logger.info(f"[{task_id}] 开始图像后处理...")
-        processed_panels = []
-        for panel in panels:
-            processed_image = image_processor.add_text_to_panel(
-                panel["image_path"],
-                panel["dialogue"],
-                panel["narration"]
-            )
-            processed_panels.append({
-                **panel,
-                "processed_image": processed_image
-            })
-        
-        # 第五步：生成最终漫画文件
-        logger.info(f"[{task_id}] 生成最终漫画文件...")
-        output_dir = f"outputs/{task_id}"
-        os.makedirs(output_dir, exist_ok=True)
-        
-        # 生成PDF
-        pdf_path = image_processor.create_manga_pdf(processed_panels, output_dir)
-        
-        # 保存任务结果
-        task_result = {
-            "task_id": task_id,
-            "novel_id": novel_id,
-            "status": "completed",
-            "panels": processed_panels,
-            "output_pdf": pdf_path,
-            "completion_time": datetime.now().isoformat(),
-            "total_panels": len(processed_panels)
-        }
-        db.save_task_result(task_result)
+        # 完成任务
         db.update_task_status(task_id, "completed", 100)
+        db.update_task_output(task_id, output_path)
         
-        logger.info(f"[{task_id}] 漫画生成完成")
-    
+        logger.info(f"漫画生成完成: {task_id}")
+        
     except Exception as e:
-        logger.error(f"[{task_id}] 生成失败: {str(e)}")
-        db.update_task_status(task_id, "failed", 0, error=str(e))
+        logger.error(f"漫画生成失败: {task_id} - {str(e)}")
+        db.update_task_status(task_id, "failed", 0)
+        db.update_task_error(task_id, str(e))
 
 
 @app.get("/api/task-status/{task_id}")
@@ -340,20 +283,16 @@ async def get_task_status(task_id: str):
         task_id: 任务ID
     
     Returns:
-        任务详细信息
+        任务状态信息
     """
     try:
-        task_data = db.get_task(task_id)
-        if not task_data:
+        task = db.get_task(task_id)
+        if not task:
             raise HTTPException(status_code=404, detail="任务不存在")
         
         return {
             "success": True,
-            "task_id": task_id,
-            "status": task_data.get("status"),
-            "progress": task_data.get("progress", 0),
-            "error": task_data.get("error"),
-            "panels_count": len(task_data.get("panels", []))
+            "task": task
         }
     
     except HTTPException:
@@ -398,25 +337,28 @@ async def get_tasks():
 @app.get("/api/download-manga/{task_id}")
 async def download_manga(task_id: str):
     """
-    下载生成的漫画PDF
+    下载生成的漫画
     
     Args:
         task_id: 任务ID
     
     Returns:
-        PDF文件
+        漫画文件
     """
     try:
-        task_result = db.get_task_result(task_id)
-        if not task_result:
-            raise HTTPException(status_code=404, detail="漫画不存在")
+        task = db.get_task(task_id)
+        if not task:
+            raise HTTPException(status_code=404, detail="任务不存在")
         
-        pdf_path = task_result.get("output_pdf")
-        if not os.path.exists(pdf_path):
-            raise HTTPException(status_code=404, detail="PDF文件不存在")
+        if task["status"] != "completed":
+            raise HTTPException(status_code=400, detail="漫画尚未生成完成")
+        
+        output_path = task.get("output_path")
+        if not output_path or not os.path.exists(output_path):
+            raise HTTPException(status_code=404, detail="漫画文件不存在")
         
         return FileResponse(
-            pdf_path,
+            output_path,
             media_type="application/pdf",
             filename=f"manga_{task_id}.pdf"
         )
@@ -428,56 +370,66 @@ async def download_manga(task_id: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-
-
-
 @app.delete("/api/novel/{novel_id}")
 async def delete_novel(novel_id: str):
     """
     删除小说
-    
-    Args:
-        novel_id: 小说ID
-    
-    Returns:
-        删除结果
     """
     try:
-        novel_data = db.get_novel(novel_id)
-        if not novel_data:
+        novel = db.get_novel(novel_id)
+        if not novel:
             raise HTTPException(status_code=404, detail="小说不存在")
         
         # 删除文件
-        if os.path.exists(novel_data["file_path"]):
-            os.remove(novel_data["file_path"])
+        if os.path.exists(novel["file_path"]):
+            os.remove(novel["file_path"])
         
-        # 删除数据库记录
+        # 从数据库删除
         db.delete_novel(novel_id)
         
-        logger.info(f"小说已删除: {novel_id}")
-        
-        return {
-            "success": True,
-            "message": "小说已删除"
-        }
+        return {"success": True, "message": "小说已删除"}
     
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"删除失败: {str(e)}")
+        logger.error(f"删除小说失败: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/api/task/{task_id}")
+async def delete_task(task_id: str):
+    """
+    删除任务
+    """
+    try:
+        task = db.get_task(task_id)
+        if not task:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        
+        # 删除输出文件
+        output_path = task.get("output_path")
+        if output_path and os.path.exists(output_path):
+            os.remove(output_path)
+        
+        # 从数据库删除
+        db.delete_task(task_id)
+        
+        return {"success": True, "message": "任务已删除"}
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"删除任务失败: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.get("/api/config")
 async def get_config():
     """
-    获取应用配置
-    
-    Returns:
-        配置信息
+    获取应用配置信息
     """
     return {
-        "manga_styles": [
+        "styles": [
             {"id": "default", "name": "默认风格"},
             {"id": "anime", "name": "动漫风格"},
             {"id": "realistic", "name": "写实风格"},
@@ -486,6 +438,29 @@ async def get_config():
         "max_file_size": 50 * 1024 * 1024,  # 50MB
         "supported_formats": ["txt", "docx", "pdf"]
     }
+
+
+# 挂载静态文件 - 必须在所有API路由之后
+frontend_paths = [
+    "frontend/dist",
+    "frontend",
+    "public",
+    "."
+]
+
+for frontend_path in frontend_paths:
+    if os.path.exists(frontend_path):
+        # 检查是否存在index.html
+        index_path = os.path.join(frontend_path, "index.html")
+        if os.path.exists(index_path):
+            app.mount("/", StaticFiles(directory=frontend_path, html=True), name="static")
+            logger.info(f"前端文件已挂载: {frontend_path}")
+            break
+        elif frontend_path == ".":
+            # 如果在根目录找到index.html，直接挂载
+            app.mount("/", StaticFiles(directory=".", html=True), name="static")
+            logger.info("前端文件已挂载: 当前目录")
+            break
 
 
 if __name__ == "__main__":
