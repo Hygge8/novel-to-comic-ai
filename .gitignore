@@ -70,3 +70,8 @@ htmlcov/
 *.sqlite
 *.sqlite3
 
+
+# 大视频文件
+*.mp4
+*.mov
+*.avi
