@@ -84,12 +84,14 @@ IMAGE_MODEL=gemini-2.5-flash-image
 4. **安装中文字体（可选）**
 
 ```bash
-./install_fonts.sh
+./scripts/install_fonts.sh
 ```
 
 5. **启动应用**
 
 ```bash
+./scripts/run.sh
+# 或
 python app.py
 ```
 
@@ -100,6 +102,10 @@ python app.py
 ---
 
 ## 📸 界面预览
+
+![功能预览](docs/assets/screenshot_preview.png)
+
+*AI生成的漫画分镜效果展示*
 
 访问 http://localhost:8000 即可看到完整的Web界面：
 
@@ -234,6 +240,30 @@ python app.py
 - 确保 `frontend/` 目录存在
 - 重启应用
 
+### 4. 前端修改不生效
+
+**问题**: 修改前端代码后刷新无效
+
+**解决**:
+- 清除浏览器缓存: `Ctrl + Shift + R`
+- 参考 [缓存清除指南](docs/debug/CLEAR_CACHE.md)
+- 使用无痕模式测试
+
+### 5. 生成漫画返回404
+
+**问题**: 点击生成返回404错误
+
+**解决**:
+```bash
+# 运行诊断脚本
+./scripts/diagnose_and_fix.sh
+
+# 检查数据库
+python docs/debug/debug_database.py
+```
+
+更多问题请查看 [故障排除文档](docs/fixes/README_FIXES.md)
+
 ---
 
 ## 📁 项目结构
@@ -241,20 +271,38 @@ python app.py
 ```
 sd_test/
 ├── app.py                      # FastAPI主应用
-├── novel_processor.py          # 小说处理模块
-├── manga_generator.py          # 漫画生成模块
-├── image_processor.py          # 图像处理模块
 ├── database.py                 # 数据库模块
+├── manga_generator.py          # 漫画生成模块
+├── novel_processor.py          # 小说处理模块
+├── image_processor.py          # 图像处理模块
 ├── requirements.txt            # Python依赖
 ├── .env.example                # 环境变量示例
+├── CHANGELOG.md                # 版本更新日志
+├── index.html                  # 主页面入口
+├── Dockerfile                  # Docker配置
 ├── frontend/                   # 前端文件
 │   ├── index.html              # 主页面
 │   ├── style.css               # 样式文件
-│   ├── app.js                  # 应用逻辑
-│   └── README.md               # 前端文档
-├── uploads/                    # 上传文件目录
-├── outputs/                    # 输出文件目录
-└── temp/                       # 临时文件目录
+│   └── app.js                  # 应用逻辑
+├── scripts/                    # 实用脚本
+│   ├── run.sh                  # 启动脚本
+│   ├── install_fonts.sh        # 字体安装
+│   └── diagnose_and_fix.sh     # 诊断修复
+├── docs/                       # 项目文档
+│   ├── setup/                  # 安装配置
+│   ├── api/                    # API集成
+│   ├── fixes/                  # 修复记录
+│   ├── analysis/               # 项目分析
+│   ├── video/                  # 视频制作
+│   ├── debug/                  # 调试工具
+│   └── assets/                 # 演示资源
+├── data/                       # 数据存储
+│   ├── novels/                 # 小说数据
+│   ├── tasks/                  # 任务数据
+│   └── results/                # 结果数据
+├── uploads/                    # 上传文件
+├── outputs/                    # 输出文件
+└── temp/                       # 临时文件
 ```
 
 ---
@@ -263,13 +311,55 @@ sd_test/
 
 完整文档请查看 [docs/](docs/) 目录
 
-### 快速导航
-- [快速开始](docs/setup/QUICKSTART.md) - 5分钟快速上手
-- [安装说明](docs/setup/SETUP.md) - 详细安装步骤
-- [API集成](docs/api/) - 第三方API集成文档
-- [修复记录](docs/fixes/) - Bug修复历史
-- [项目分析](docs/analysis/) - 产品和技术分析
-- [Git工作流](docs/GIT_WORKFLOW_SUMMARY.md) - 分支管理规范
+### 📚 文档导航
+
+#### 新手入门
+- 📖 [快速开始](docs/setup/QUICKSTART.md) - 5分钟快速上手
+- 🔧 [安装说明](docs/setup/SETUP.md) - 详细安装步骤
+- ❓ [常见问题](docs/fixes/README_FIXES.md) - FAQ和故障排除
+
+#### API集成
+- 🔌 [七牛云API](docs/api/README_QINIU_API.md) - 七牛云AI API集成
+- 🎨 [仙宫云GPU](docs/api/XIANGONG_GPU_INTEGRATION.md) - Stable Diffusion集成
+- 📡 [API文档](docs/api/) - 完整API集成文档
+
+#### 开发文档
+- 🏗️ [技术架构](docs/analysis/technical_architecture.md) - 系统架构设计
+- 📊 [代码分析](docs/analysis/CODE_ANALYSIS.md) - 代码结构分析
+- 🔀 [Git工作流](docs/GIT_WORKFLOW_SUMMARY.md) - 分支管理规范
+
+#### 工具和资源
+- 🎬 [视频制作](docs/video/) - 演示视频录制指南
+- 🔧 [调试工具](docs/debug/) - 调试和故障排除工具
+- 📜 [脚本工具](scripts/) - 实用脚本集合
+- 🐛 [修复记录](docs/fixes/) - Bug修复历史
+
+### 🛠️ 实用工具
+
+#### 脚本工具
+```bash
+# 启动应用
+./scripts/run.sh
+
+# 安装字体
+./scripts/install_fonts.sh
+
+# 诊断修复
+./scripts/diagnose_and_fix.sh
+```
+
+#### 调试工具
+```bash
+# Web界面API测试
+http://localhost:8000/debug.html
+
+# 数据库调试
+python docs/debug/debug_database.py
+```
+
+详细说明:
+- [脚本工具文档](scripts/README.md)
+- [调试工具文档](docs/debug/README.md)
 
 ---
 
