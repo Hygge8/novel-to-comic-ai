@@ -4,9 +4,18 @@
 
 set -e
 
+# 获取脚本所在目录的父目录(项目根目录)
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+PROJECT_DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
+
+# 切换到项目根目录
+cd "$PROJECT_DIR"
+
 echo "=========================================="
 echo "小说漫画生成应用启动脚本"
 echo "=========================================="
+echo "项目目录: $PROJECT_DIR"
+echo ""
 
 # 检查Python版本
 echo "检查Python版本..."
