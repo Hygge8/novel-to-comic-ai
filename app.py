@@ -259,7 +259,7 @@ async def generate_manga(
         return {
             "success": True,
             "task_id": task_id,
-            "novel_id": novel_id,
+            "novel_id": request.novel_id,
             "status": "processing",
             "message": "漫画生成任务已创建，正在处理中..."
         }
