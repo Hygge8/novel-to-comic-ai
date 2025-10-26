@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API调试工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: transform 0.2s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .output {
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .success {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        
+        .error {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        
+        .info {
+            color: #3498db;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .status-online {
+            background: #27ae60;
+            color: white;
+        }
+        
+        .status-offline {
+            background: #e74c3c;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 API调试工具</h1>
+        
+        <!-- 服务器状态 -->
+        <div class="panel">
+            <h2>服务器状态 <span id="server-status" class="status-badge status-offline">离线</span></h2>
+            <button class="btn" onclick="checkServer()">检查服务器</button>
+            <div id="server-output" class="output"></div>
+        </div>
+        
+        <!-- 获取小说列表 -->
+        <div class="panel">
+            <h2>1. 获取小说列表</h2>
+            <button class="btn" onclick="getNovels()">获取小说</button>
+            <div id="novels-output" class="output"></div>
+        </div>
+        
+        <!-- 测试生成漫画 -->
+        <div class="panel">
+            <h2>2. 测试生成漫画</h2>
+            
+            <label>小说ID:</label>
+            <input type="text" id="novel-id" placeholder="从上面的小说列表复制novel_id">
+            
+            <label>漫画风格:</label>
+            <select id="manga-style">
+                <option value="anime">动漫风格</option>
+                <option value="realistic">写实风格</option>
+                <option value="sketch">素描风格</option>
+                <option value="default">默认风格</option>
+            </select>
+            
+            <label>分镜数量:</label>
+            <input type="number" id="panels-count" value="6" min="1" max="20">
+            
+            <button class="btn" onclick="generateManga()">生成漫画</button>
+            <div id="generate-output" class="output"></div>
+        </div>
+        
+        <!-- 获取任务列表 -->
+        <div class="panel">
+            <h2>3. 获取任务列表</h2>
+            <button class="btn" onclick="getTasks()">获取任务</button>
+            <div id="tasks-output" class="output"></div>
+        </div>
+        
+        <!-- 原始请求测试 -->
+        <div class="panel">
+            <h2>4. 自定义请求</h2>
+            
+            <label>请求URL:</label>
+            <input type="text" id="custom-url" value="/api/generate-manga" placeholder="/api/...">
+            
+            <label>请求方法:</label>
+            <select id="custom-method">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="DELETE">DELETE</option>
+            </select>
+            
+            <label>请求体 (JSON):</label>
+            <textarea id="custom-body" rows="6" placeholder='{"novel_id": "xxx", "manga_style": "anime", "panels_count": 6}'></textarea>
+            
+            <button class="btn" onclick="customRequest()">发送请求</button>
+            <div id="custom-output" class="output"></div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = window.location.origin;
+        
+        function log(elementId, message, type = 'info') {
+            const output = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            output.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function clearLog(elementId) {
+            document.getElementById(elementId).innerHTML = '';
+        }
+        
+        async function checkServer() {
+            clearLog('server-output');
+            log('server-output', '检查服务器状态...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/`);
+                if (response.ok) {
+                    log('server-output', '✓ 服务器在线', 'success');
+                    document.getElementById('server-status').textContent = '在线';
+                    document.getElementById('server-status').className = 'status-badge status-online';
+                } else {
+                    log('server-output', `✗ 服务器返回错误: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                log('server-output', `✗ 无法连接到服务器: ${error.message}`, 'error');
+                document.getElementById('server-status').textContent = '离线';
+                document.getElementById('server-status').className = 'status-badge status-offline';
+            }
+        }
+        
+        async function getNovels() {
+            clearLog('novels-output');
+            log('novels-output', '获取小说列表...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/novels`);
+                const data = await response.json();
+                
+                log('novels-output', `状态码: ${response.status}`, response.ok ? 'success' : 'error');
+                log('novels-output', `响应数据:\n${JSON.stringify(data, null, 2)}`);
+                
+                if (data.novels && data.novels.length > 0) {
+                    log('novels-output', `\n找到 ${data.novels.length} 本小说:`, 'success');
+                    data.novels.forEach((novel, i) => {
+                        log('novels-output', `\n小说 ${i + 1}:`);
+                        log('novels-output', `  ID: ${novel.novel_id}`);
+                        log('novels-output', `  标题: ${novel.title}`);
+                        log('novels-output', `  作者: ${novel.author}`);
+                    });
+                } else {
+                    log('novels-output', '\n没有找到小说', 'error');
+                }
+            } catch (error) {
+                log('novels-output', `请求失败: ${error.message}`, 'error');
+            }
+        }
+        
+        async function generateManga() {
+            clearLog('generate-output');
+            
+            const novelId = document.getElementById('novel-id').value.trim();
+            const mangaStyle = document.getElementById('manga-style').value;
+            const panelsCount = parseInt(document.getElementById('panels-count').value);
+            
+            if (!novelId) {
+                log('generate-output', '请输入小说ID', 'error');
+                return;
+            }
+            
+            const requestData = {
+                novel_id: novelId,
+                manga_style: mangaStyle,
+                panels_count: panelsCount
+            };
+            
+            log('generate-output', '发送请求...');
+            log('generate-output', `URL: ${API_BASE}/api/generate-manga`);
+            log('generate-output', `请求体:\n${JSON.stringify(requestData, null, 2)}`);
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/generate-manga`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestData)
+                });
+                
+                log('generate-output', `\n状态码: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                const data = await response.json();
+                log('generate-output', `响应数据:\n${JSON.stringify(data, null, 2)}`);
+                
+                if (response.ok && data.success) {
+                    log('generate-output', `\n✓ 任务创建成功!`, 'success');
+                    log('generate-output', `任务ID: ${data.task_id}`);
+                } else {
+                    log('generate-output', `\n✗ 请求失败: ${data.detail || data.message}`, 'error');
+                }
+            } catch (error) {
+                log('generate-output', `\n✗ 请求失败: ${error.message}`, 'error');
+            }
+        }
+        
+        async function getTasks() {
+            clearLog('tasks-output');
+            log('tasks-output', '获取任务列表...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/tasks`);
+                const data = await response.json();
+                
+                log('tasks-output', `状态码: ${response.status}`, response.ok ? 'success' : 'error');
+                log('tasks-output', `响应数据:\n${JSON.stringify(data, null, 2)}`);
+                
+                if (data.tasks && data.tasks.length > 0) {
+                    log('tasks-output', `\n找到 ${data.tasks.length} 个任务:`, 'success');
+                    data.tasks.forEach((task, i) => {
+                        log('tasks-output', `\n任务 ${i + 1}:`);
+                        log('tasks-output', `  ID: ${task.task_id}`);
+                        log('tasks-output', `  小说: ${task.novel_title}`);
+                        log('tasks-output', `  状态: ${task.status}`);
+                        log('tasks-output', `  进度: ${task.progress}%`);
+                    });
+                } else {
+                    log('tasks-output', '\n没有找到任务');
+                }
+            } catch (error) {
+                log('tasks-output', `请求失败: ${error.message}`, 'error');
+            }
+        }
+        
+        async function customRequest() {
+            clearLog('custom-output');
+            
+            const url = document.getElementById('custom-url').value.trim();
+            const method = document.getElementById('custom-method').value;
+            const bodyText = document.getElementById('custom-body').value.trim();
+            
+            if (!url) {
+                log('custom-output', '请输入URL', 'error');
+                return;
+            }
+            
+            log('custom-output', `发送 ${method} 请求到 ${url}...`);
+            
+            const options = {
+                method: method,
+                headers: {}
+            };
+            
+            if (bodyText && method !== 'GET') {
+                try {
+                    const body = JSON.parse(bodyText);
+                    options.headers['Content-Type'] = 'application/json';
+                    options.body = JSON.stringify(body);
+                    log('custom-output', `请求体:\n${JSON.stringify(body, null, 2)}`);
+                } catch (e) {
+                    log('custom-output', `JSON解析失败: ${e.message}`, 'error');
+                    return;
+                }
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}${url}`, options);
+                
+                log('custom-output', `\n状态码: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    const data = await response.json();
+                    log('custom-output', `响应数据:\n${JSON.stringify(data, null, 2)}`);
+                } else {
+                    const text = await response.text();
+                    log('custom-output', `响应数据:\n${text}`);
+                }
+            } catch (error) {
+                log('custom-output', `\n✗ 请求失败: ${error.message}`, 'error');
+            }
+        }
+        
+        // 页面加载时检查服务器
+        window.addEventListener('load', () => {
+            checkServer();
+        });
+    </script>
+</body>
+</html>
+
