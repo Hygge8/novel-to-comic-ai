@@ -41,34 +41,25 @@ class NovelProcessor:
     def __init__(self):
         """初始化处理器"""
         self.client = None
-        self.model = "gpt-4.1-mini"  # 使用OpenAI兼容的模型
+        # 支持的模型列表（按优先级）
+        self.supported_models = [
+            "gpt-4o-mini",
+            "gpt-3.5-turbo",
+            "gpt-4o",
+            "gpt-4-turbo",
+            "claude-3-haiku-20240307"
+        ]
+        # 从环境变量获取模型，或使用默认模型
+        self.model = os.getenv("LLM_MODEL", "gpt-4o-mini")
         
         # 尝试初始化OpenAI客户端
         try:
-            # 显式从环境变量获取API密钥和Base URL
-            api_key = os.getenv("OPENAI_API_KEY")
-            base_url = os.getenv("OPENAI_BASE_URL")
-            
-            if api_key:
-                # 仅传入支持的参数，避免传入如'proxies'等意外参数
-                init_params = {"api_key": api_key}
-                if base_url:
-                    init_params["base_url"] = base_url
-                
-                # 临时移除代理相关的环境变量，防止它们被自动传入OpenAI客户端
-                # 这是一个临时解决方案，如果用户环境设置了代理，但客户端不支持，则需要移除
-                original_proxies = {}
-                for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]:
-                    if key in os.environ:
-                        original_proxies[key] = os.environ.pop(key)
-                
-                self.client = OpenAI(**init_params)
-                
-                # 恢复代理相关的环境变量
-                os.environ.update(original_proxies)
+            if OpenAI:
+                # OpenAI客户端会自动从环境变量读取OPENAI_API_KEY和OPENAI_BASE_URL
+                self.client = OpenAI()
                 logger.info("OpenAI客户端初始化成功")
             else:
-                logger.warning("未设置OPENAI_API_KEY环境变量")
+                logger.warning("OpenAI库未安装")
         except Exception as e:
             logger.warning(f"OpenAI客户端初始化失败: {e}")
     
@@ -156,7 +147,7 @@ class NovelProcessor:
     ]
 }}"""
             
-            response = self.client.messages.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 max_tokens=2000,
                 messages=[
@@ -168,7 +159,7 @@ class NovelProcessor:
             )
             
             # 解析响应
-            response_text = response.content[0].text
+            response_text = response.choices[0].message.content
             
             # 尝试提取JSON
             json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
@@ -250,7 +241,7 @@ class NovelProcessor:
     "narration": "旁白文本（如果有）"
 }}"""
             
-            response = self.client.messages.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 max_tokens=1000,
                 messages=[
@@ -261,7 +252,7 @@ class NovelProcessor:
                 ]
             )
             
-            response_text = response.content[0].text
+            response_text = response.choices[0].message.content
             json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
             
             if json_match:
@@ -320,24 +311,74 @@ class NovelProcessor:
     
     def _get_default_single_prompt(self, event: Dict, manga_style: str) -> Dict:
         """
-        获取默认的单个分镜提示词
+        获取默认的单个分镜提示词（改进版）
         """
         style_mapping = {
-            "anime": "anime style, vibrant colors",
-            "realistic": "realistic style, detailed",
-            "sketch": "sketch style, black and white",
-            "default": "manga style"
+            "anime": "anime style, vibrant colors, expressive characters, dynamic composition",
+            "realistic": "realistic style, detailed, photorealistic, cinematic lighting",
+            "sketch": "sketch style, black and white, pen drawing, artistic linework",
+            "default": "manga style, clean lines, professional comic art, dramatic scene"
         }
         
-        style_desc = style_mapping.get(manga_style, "manga style")
+        style_desc = style_mapping.get(manga_style, style_mapping["default"])
+        
+        # 提取描述文本
+        description = event.get('description', '')
+        
+        # 尝试提取关键信息
+        characters = event.get('characters_involved', [])
+        setting = event.get('setting', '')
+        action = event.get('action', '')
+        emotion = event.get('emotion', 'neutral')
+        
+        # 构建更好的提示词
+        prompt_parts = []
+        
+        # 添加人物
+        if characters:
+            char_desc = ", ".join(characters)
+            prompt_parts.append(f"{char_desc}")
+        
+        # 添加动作
+        if action and action != '进行中':
+            prompt_parts.append(action)
+        
+        # 添加场景
+        if setting and setting != '场景':
+            prompt_parts.append(f"in {setting}")
+        
+        # 添加情绪
+        if emotion and emotion != '中立':
+            prompt_parts.append(f"{emotion} atmosphere")
+        
+        # 组合提示词
+        if prompt_parts:
+            base_prompt = ", ".join(prompt_parts)
+        else:
+            # 如果没有提取到信息，使用描述的前50个字
+            base_prompt = description[:50] if description else "manga scene"
+        
+        image_prompt = f"{base_prompt}, {style_desc}, high quality, detailed"
+        
+        # 分离对话和叙述
+        dialogue = ""
+        narration = description[:100] if description else ""
+        
+        # 尝试从描述中提取对话（引号内的内容）
+        import re
+        dialogue_matches = re.findall(r'[“”"‘’\'](.*?)[“”"‘’\']', description)
+        if dialogue_matches:
+            dialogue = dialogue_matches[0][:60]  # 取第一句对话
+            # 从叙述中移除对话
+            narration = re.sub(r'[“”"‘’\'](.*?)[“”"‘’\']', '', description)[:100]
         
         return {
-            "image_prompt": f"{event.get('description', '场景')} {style_desc}",
+            "image_prompt": image_prompt,
             "composition": "medium shot",
-            "characters": event.get('characters_involved', ['character']),
-            "background": event.get('setting', 'background'),
-            "mood": event.get('emotion', 'neutral'),
-            "dialogue": "",
-            "narration": event.get('description', '')[:100]
+            "characters": characters if characters else ["character"],
+            "background": setting if setting else "background",
+            "mood": emotion if emotion else "neutral",
+            "dialogue": dialogue,
+            "narration": narration.strip()
         }
 

@@ -1,307 +1,314 @@
-# 小说漫画生成应用
+# 📚 小说漫画生成应用
 
-## 项目概述
+将小说文本自动转化为精美漫画的AI应用，支持多种漫画风格和在线预览。
 
-这是一个创新的AI应用，能够自动将小说文本转化为精美的漫画。通过结合大型语言模型（LLM）和图像生成模型，应用可以智能地提取小说情节、生成分镜描述、创建漫画图像，并进行排版处理，最终生成完整的漫画作品。
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Python](https://img.shields.io/badge/python-3.11-green)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.104.1-teal)
+![License](https://img.shields.io/badge/license-MIT-orange)
 
-## 核心功能
+---
 
-### 1. 小说文本处理
-- 支持多种格式输入（TXT、PDF、DOCX）
-- 自动文本清洗和分段
-- 情节摘要和关键信息抽取
-- 实体识别和关系构建
+## ✨ 功能特性
 
-### 2. 分镜生成
-- 基于小说情节的自动分镜设计
-- 多种漫画风格支持（默认、动漫、写实、素描）
-- 智能构图选择
-- 人物形象一致性控制
+### 📖 小说上传
+- 支持 **TXT、DOCX、PDF** 格式
+- 拖拽上传和点击上传
+- 文件大小限制：50MB
+- 自动提取文本内容
+- 智能编码检测
 
-### 3. 图像生成与处理
-- 调用Stable Diffusion生成高质量漫画图像
-- 图像后处理和风格统一
-- 自动文字排版（对话框、旁白框）
-- PDF生成和导出
+### 🎨 漫画生成
+- **多种风格**：动漫、写实、素描、默认
+- **智能分镜**：自动提取情节和对话
+- **AI图像生成**：使用七牛云 Gemini 2.5 Flash Image
+- **自定义数量**：1-20个分镜
+- **后台异步**：不阻塞用户操作
 
-### 4. 用户交互
-- 直观的Web界面
-- 实时任务进度追踪
-- 漫画预览和下载
-- 小说和任务管理
+### 🖼️ 在线预览
+- 网格布局展示分镜
+- 点击查看大图
+- 显示分镜编号
+- 流畅的加载动画
 
-## 技术架构
+### 📥 导出下载
+- 自动生成PDF漫画
+- 一键下载
+- 保留高清图像质量
 
-### 后端技术栈
-- **框架**：FastAPI（高性能异步Web框架）
-- **LLM**：OpenAI Gemini API（文本理解和生成）
-- **图像生成**：Stable Diffusion API（漫画图像生成）
-- **数据存储**：文件系统数据库（JSON格式）
-- **图像处理**：PIL/Pillow、ReportLab
+---
 
-### 前端技术栈
-- **HTML5/CSS3/JavaScript**
-- **响应式设计**
-- **实时状态更新**
+## 🚀 快速开始
 
-### 部署方式
-- Docker容器化
-- 支持本地部署和云端部署
+### 环境要求
 
-## 系统架构
+- Python 3.11+
+- pip 或 conda
+- 七牛云AI API密钥
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    用户前端界面                          │
-│              (HTML/CSS/JavaScript)                      │
-└─────────────────────────────────────────────────────────┘
-                          ↓
-┌─────────────────────────────────────────────────────────┐
-│                  FastAPI后端服务                        │
-│              (app.py - REST API)                        │
-└─────────────────────────────────────────────────────────┘
-                          ↓
-        ┌─────────────────┬──────────────┬──────────────┐
-        ↓                 ↓              ↓              ↓
-   ┌─────────┐    ┌──────────────┐ ┌──────────┐ ┌──────────┐
-   │  小说   │    │  漫画分镜    │ │  图像    │ │  数据库  │
-   │  处理   │    │  生成        │ │  处理    │ │  存储    │
-   │ 模块    │    │  模块        │ │  模块    │ │  模块    │
-   └─────────┘    └──────────────┘ └──────────┘ └──────────┘
-        ↓                 ↓              ↓
-   ┌─────────┐    ┌──────────────┐ ┌──────────┐
-   │ Gemini  │    │ Stable       │ │ PIL/    │
-   │ LLM API │    │ Diffusion    │ │ ReportLab
-   │         │    │ API          │ │         │
-   └─────────┘    └──────────────┘ └──────────┘
-```
+### 安装步骤
 
-## 安装与运行
+1. **克隆仓库**
 
-请参考 [SETUP.md](SETUP.md) 获取详细的安装、配置和运行指南。
-
-### 快速开始
-
-#### Linux/macOS
 ```bash
 git clone https://github.com/Hygge8/sd_test.git
 cd sd_test
-chmod +x run.sh
-./run.sh
 ```
 
-#### Windows
-```bash
-git clone https://github.com/Hygge8/sd_test.git
-cd sd_test
-run.bat
-```
-
-应用将在 `http://0.0.0.0:8000` 启动。请确保在运行前已根据 [SETUP.md](SETUP.md) 配置好API密钥。
-
-### Docker部署
+2. **安装依赖**
 
 ```bash
-# 构建镜像
-docker build -t manga-generator .
-
-# 运行容器
-docker run -p 8000:8000 \
-  -e OPENAI_API_KEY="your-api-key" \
-  -e STABLE_DIFFUSION_API="http://localhost:7860" \
-  manga-generator
+pip install -r requirements.txt
 ```
 
-## 使用指南
+3. **配置环境变量**
 
-### 基本流程
+复制 `.env.example` 为 `.env` 并填写配置：
 
-1. **上传小说**
-   - 在左侧"上传小说"区域选择小说文件
-   - 输入小说标题和作者名称
-   - 点击"上传小说"按钮
+```bash
+cp .env.example .env
+```
 
-2. **配置生成参数**
-   - 在右侧"生成漫画"区域选择已上传的小说
-   - 选择漫画风格（默认、动漫、写实、素描）
-   - 可选：指定分镜数量（默认自动判断）
+编辑 `.env` 文件：
 
-3. **生成漫画**
-   - 点击"开始生成"按钮
-   - 实时查看生成进度
-   - 等待生成完成
+```bash
+# 七牛云AI API配置
+OPENAI_API_KEY=your-qiniu-ai-api-key
+OPENAI_BASE_URL=https://openai.qiniu.com/v1
 
-4. **预览和下载**
-   - 生成完成后点击"查看"预览漫画
-   - 点击"下载"获取PDF文件
+# 模型配置
+LLM_MODEL=gpt-4o-mini
+IMAGE_MODEL=gemini-2.5-flash-image
+```
 
-## API文档
+4. **安装中文字体（可选）**
+
+```bash
+./install_fonts.sh
+```
+
+5. **启动应用**
+
+```bash
+python app.py
+```
+
+6. **访问应用**
+
+打开浏览器访问：**http://localhost:8000**
+
+---
+
+## 📸 界面预览
+
+访问 http://localhost:8000 即可看到完整的Web界面：
+
+- **左侧面板**：小说上传、小说列表、生成配置
+- **右侧面板**：任务列表、漫画预览
+
+---
+
+## 🛠️ 技术栈
+
+### 后端
+
+- **FastAPI**: 现代高性能Web框架
+- **OpenAI API**: LLM文本处理（七牛云）
+- **Gemini 2.5 Flash Image**: AI图像生成
+- **Pillow (PIL)**: 图像处理
+- **python-docx**: Word文档解析
+- **PyPDF2**: PDF文档解析
+- **SQLite**: 轻量级数据库
+
+### 前端
+
+- **HTML5**: 语义化标签
+- **CSS3**: Grid + Flexbox布局
+- **JavaScript (ES6+)**: Fetch API + Async/Await
+- **响应式设计**: 自适应桌面和移动端
+
+---
+
+## 📖 API文档
+
+完整API文档：http://localhost:8000/docs
 
 ### 主要端点
 
-#### 1. 上传小说
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/api/upload-novel` | POST | 上传小说 |
+| `/api/generate-manga` | POST | 生成漫画 |
+| `/api/task-status/{task_id}` | GET | 获取任务状态 |
+| `/api/download-manga/{task_id}` | GET | 下载漫画PDF |
+| `/api/novels` | GET | 获取小说列表 |
+| `/api/tasks` | GET | 获取任务列表 |
+| `/api/novel/{novel_id}` | DELETE | 删除小说 |
+
+---
+
+## 🎨 漫画风格
+
+| 风格 | 描述 | 特点 |
+|------|------|------|
+| **动漫风格** | anime | 鲜艳色彩、夸张表情、动态姿势 |
+| **默认风格** | default | 清晰线条、专业漫画风格 |
+| **写实风格** | realistic | 逼真细节、照片级质量 |
+| **素描风格** | sketch | 黑白线稿、艺术感 |
+
+---
+
+## 📊 工作流程
+
 ```
-POST /api/upload-novel
-Content-Type: multipart/form-data
-
-参数：
-- file: 小说文件
-- title: 小说标题
-- author: 作者名称
-
-响应：
-{
-    "success": true,
-    "novel_id": "uuid",
-    "title": "小说标题",
-    "text_length": 5000
-}
-```
-
-#### 2. 生成漫画
-```
-POST /api/generate-manga?novel_id={novel_id}&manga_style={style}&num_panels={num}
-
-参数：
-- novel_id: 小说ID
-- manga_style: 漫画风格 (default/anime/realistic/sketch)
-- num_panels: 分镜数量（可选）
-
-响应：
-{
-    "success": true,
-    "task_id": "uuid",
-    "status": "processing"
-}
-```
-
-#### 3. 查询任务状态
-```
-GET /api/task-status/{task_id}
-
-响应：
-{
-    "success": true,
-    "task_id": "uuid",
-    "status": "processing",
-    "progress": 50,
-    "panels_count": 10
-}
+1. 用户上传小说 
+   ↓
+2. 提取文本内容
+   ↓
+3. LLM分析情节和对话
+   ↓
+4. 生成图像提示词
+   ↓
+5. 调用AI生成分镜图像
+   ↓
+6. 添加文字和对话框
+   ↓
+7. 生成PDF漫画
+   ↓
+8. 用户预览和下载
 ```
 
-#### 4. 下载漫画
+---
+
+## 🔧 配置说明
+
+### 环境变量
+
+| 变量名 | 说明 | 默认值 |
+|--------|------|--------|
+| `OPENAI_API_KEY` | 七牛云AI API密钥 | - |
+| `OPENAI_BASE_URL` | API端点 | https://openai.qiniu.com/v1 |
+| `LLM_MODEL` | LLM模型 | gpt-4o-mini |
+| `IMAGE_MODEL` | 图像生成模型 | gemini-2.5-flash-image |
+| `APP_HOST` | 服务器地址 | 0.0.0.0 |
+| `APP_PORT` | 服务器端口 | 8000 |
+
+### 支持的模型
+
+**LLM模型**:
+- `gpt-4o-mini` (推荐)
+- `gpt-3.5-turbo`
+- `gpt-4o`
+- `gpt-4-turbo`
+
+**图像模型**:
+- `gemini-2.5-flash-image` (Nano Banana)
+
+---
+
+## 🐛 故障排查
+
+### 1. API调用失败
+
+**问题**: `401 Unauthorized`
+
+**解决**:
+- 检查 `OPENAI_API_KEY` 是否正确
+- 访问 [七牛云控制台](https://portal.qiniu.com/ai-token/key) 查看
+
+### 2. 中文字体乱码
+
+**问题**: 漫画中文字显示为方框
+
+**解决**:
+```bash
+./install_fonts.sh
 ```
-GET /api/download-manga/{task_id}
 
-响应：PDF文件
+### 3. 前端无法访问
+
+**问题**: 访问 `/` 返回404
+
+**解决**:
+- 确保 `frontend/` 目录存在
+- 重启应用
+
+---
+
+## 📁 项目结构
+
+```
+sd_test/
+├── app.py                      # FastAPI主应用
+├── novel_processor.py          # 小说处理模块
+├── manga_generator.py          # 漫画生成模块
+├── image_processor.py          # 图像处理模块
+├── database.py                 # 数据库模块
+├── requirements.txt            # Python依赖
+├── .env.example                # 环境变量示例
+├── frontend/                   # 前端文件
+│   ├── index.html              # 主页面
+│   ├── style.css               # 样式文件
+│   ├── app.js                  # 应用逻辑
+│   └── README.md               # 前端文档
+├── uploads/                    # 上传文件目录
+├── outputs/                    # 输出文件目录
+└── temp/                       # 临时文件目录
 ```
 
-#### 5. 获取小说列表
-```
-GET /api/novels
+---
 
-响应：
-{
-    "success": true,
-    "novels": [
-        {
-            "novel_id": "uuid",
-            "title": "小说标题",
-            "author": "作者",
-            "text_length": 5000,
-            "upload_time": "2024-01-01T00:00:00"
-        }
-    ]
-}
-```
+## 📝 文档
 
-## 核心模块说明
+- [API集成文档](QINIU_API_INTEGRATION.md)
+- [API使用指南](README_QINIU_API.md)
+- [前端文档](frontend/README.md)
+- [Git工作流](GIT_WORKFLOW_SUMMARY.md)
+- [代码分析](CODE_ANALYSIS.md)
+- [效果分析](EFFECT_ANALYSIS.md)
 
-### novel_processor.py
-负责小说文本的处理和分析：
-- `extract_text()`: 从各种格式文件中提取文本
-- `extract_plot()`: 使用LLM提取关键情节
-- `generate_panel_prompts()`: 生成分镜的图像生成提示词
+---
 
-### manga_generator.py
-负责漫画图像的生成：
-- `generate_panel()`: 生成单个分镜
-- `_call_local_sd_api()`: 调用本地Stable Diffusion API
-- `_call_stability_api()`: 调用Stability AI官方API
-- `_generate_mock_image()`: 生成测试用的模拟图像
-
-### image_processor.py
-负责图像的后处理和排版：
-- `add_text_to_panel()`: 向分镜添加文字
-- `create_manga_pdf()`: 生成PDF文件
-- `apply_manga_filter()`: 应用漫画风格滤镜
-
-### database.py
-负责数据的存储和管理：
-- `save_novel()`: 保存小说元数据
-- `save_task()`: 保存任务状态
-- `get_task_result()`: 获取任务结果
-
-## 模型选型说明
-
-### 为什么选择Gemini LLM？
-
-1. **强大的文本理解能力**：Gemini模型在理解复杂的小说情节、人物关系和场景描述方面表现卓越
-2. **多模态能力**：支持文本、图像等多种模态的理解和生成
-3. **长文本处理**：能够处理较长的小说文本，保持上下文连贯性
-4. **生成质量**：生成的分镜描述和对话更加自然、符合人物性格
-
-### 为什么选择Stable Diffusion？
-
-1. **图像生成质量**：Stable Diffusion在漫画风格图像生成方面表现优秀
-2. **高度可定制**：支持ControlNet、LoRA等技术实现精细控制
-3. **开源生态**：丰富的社区资源和扩展模型
-4. **成本效益**：相比其他商业模型，成本更低，支持本地部署
-5. **风格多样性**：支持多种艺术风格，包括漫画、动漫、素描等
-
-## 未来规划
-
-### 短期（1-2个月）
-- [ ] 优化文本处理，提高情节抽取准确度
-- [ ] 增加更多漫画风格预设
-- [ ] 实现用户账户系统
-- [ ] 添加分镜编辑功能
-
-### 中期（3-6个月）
-- [ ] 实现角色形象库和一致性控制
-- [ ] 添加情感识别和氛围渲染
-- [ ] 支持多语言输入和输出
-- [ ] 构建社区分享平台
-
-### 长期（6个月+）
-- [ ] 3D场景和角色生成
-- [ ] AR/VR漫画体验
-- [ ] 音效和背景音乐匹配
-- [ ] 商业化和变现模式
-
-## 常见问题与故障排查
-
-请参考 [SETUP.md](SETUP.md) 中的“常见问题”和“故障排查”章节。
-
-## 贡献指南
+## 🤝 贡献指南
 
 欢迎提交Issue和Pull Request！
 
-## 许可证
+### 提交规范
 
-MIT License
+遵循 [Conventional Commits](https://www.conventionalcommits.org/) 规范：
 
-## 联系方式
+- `feat`: 新功能
+- `fix`: 修复bug
+- `docs`: 文档更新
+- `style`: 代码格式
+- `refactor`: 重构
+- `test`: 测试相关
 
-- 项目主页：https://github.com/Hygge8/sd_test
-- 问题反馈：[GitHub Issues](https://github.com/Hygge8/sd_test/issues)
-- 讨论功能：[GitHub Discussions](https://github.com/Hygge8/sd_test/discussions)
+---
 
-## 致谢
+## 📄 许可证
 
-感谢以下项目和服务的支持：
-- OpenAI Gemini API
-- Stability AI Stable Diffusion
-- FastAPI框架
-- 开源社区的贡献
+本项目采用 MIT 许可证。
+
+---
+
+## 🙏 致谢
+
+- [FastAPI](https://fastapi.tiangolo.com/)
+- [七牛云AI](https://www.qiniu.com/products/ai-token)
+- [Pillow](https://python-pillow.org/)
+- [OpenAI](https://openai.com/)
+
+---
+
+## 📧 联系方式
+
+- GitHub: [@Hygge8](https://github.com/Hygge8)
+- 项目地址: https://github.com/Hygge8/sd_test
+- 问题反馈: https://github.com/Hygge8/sd_test/issues
+
+---
+
+**最后更新**: 2025-10-24  
+**版本**: 1.0.0
 
