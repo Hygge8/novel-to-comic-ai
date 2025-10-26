@@ -198,10 +198,10 @@ function renderNovelsList() {
         <div class="novel-item">
             <div class="novel-info">
                 <h3>${escapeHtml(novel.title)}</h3>
-                <p>作者: ${escapeHtml(novel.author)} | 字数: ${novel.word_count}</p>
+                <p>作者: ${escapeHtml(novel.author)} | 字数: ${novel.text_length || 0}</p>
             </div>
             <div class="novel-actions">
-                <button class="btn btn-danger" onclick="deleteNovel('${novel.id}')">删除</button>
+                <button class="btn btn-danger" onclick="deleteNovel('${novel.novel_id}')">删除</button>
             </div>
         </div>
     `).join('');
@@ -217,7 +217,7 @@ function updateNovelSelect() {
     
     selectNovel.innerHTML = '<option value="">选择小说</option>' + 
         novels.map(novel => `
-            <option value="${novel.id}">${escapeHtml(novel.title)}</option>
+            <option value="${novel.novel_id}">${escapeHtml(novel.title)}</option>
         `).join('');
 }
 
@@ -239,6 +239,35 @@ async function deleteNovel(novelId) {
         if (data.success) {
             showToast('删除成功', 'success');
             await loadNovels();
+        } else {
+            showToast(data.message || '删除失败', 'error');
+        }
+    } catch (error) {
+        console.error('删除失败:', error);
+        showToast('删除失败：' + error.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// 删除任务
+async function deleteTask(taskId) {
+    if (!confirm('确定要删除这个任务吗?')) {
+        return;
+    }
+    
+    showLoading('删除中...');
+    
+    try {
+        const response = await fetch(`${API_BASE}/api/task/${taskId}`, {
+            method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast('删除成功', 'success');
+            await loadTasks();
         } else {
             showToast(data.message || '删除失败', 'error');
         }
@@ -349,9 +378,10 @@ function renderTasksList() {
             ` : ''}
             <div class="task-actions">
                 ${task.status === 'completed' ? `
-                    <button class="btn btn-view" onclick="viewManga('${task.id}')">查看</button>
-                    <button class="btn btn-download" onclick="downloadManga('${task.id}')">下载</button>
+                    <button class="btn btn-view" onclick="viewManga('${task.task_id}')">查看</button>
+                    <button class="btn btn-download" onclick="downloadManga('${task.task_id}')">下载</button>
                 ` : ''}
+                <button class="btn btn-danger" onclick="deleteTask('${task.task_id}')">删除</button>
             </div>
         </div>
     `).join('');

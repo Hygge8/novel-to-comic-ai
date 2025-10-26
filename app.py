@@ -526,6 +526,48 @@ async def delete_novel(novel_id: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@app.delete("/api/task/{task_id}")
+async def delete_task(task_id: str):
+    """
+    删除任务
+    
+    Args:
+        task_id: 任务ID
+    
+    Returns:
+        删除结果
+    """
+    try:
+        task_data = db.get_task(task_id)
+        if not task_data:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        
+        # 删除任务相关文件
+        task_result = db.get_task_result(task_id)
+        if task_result:
+            # 删除输出目录
+            output_dir = f"outputs/{task_id}"
+            if os.path.exists(output_dir):
+                import shutil
+                shutil.rmtree(output_dir)
+        
+        # 删除数据库记录
+        db.delete_task(task_id)
+        
+        logger.info(f"任务已删除: {task_id}")
+        
+        return {
+            "success": True,
+            "message": "任务已删除"
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"删除失败: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @app.get("/api/config")
 async def get_config():
     """

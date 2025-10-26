@@ -362,6 +362,37 @@ class Database:
         except Exception as e:
             logger.error(f"索引添加失败: {e}")
     
+    def delete_task(self, task_id: str) -> bool:
+        """
+        删除任务
+        
+        Args:
+            task_id: 任务ID
+        
+        Returns:
+            删除状态
+        """
+        try:
+            # 删除任务文件
+            task_file = os.path.join(self.tasks_dir, f"{task_id}.json")
+            if os.path.exists(task_file):
+                os.remove(task_file)
+            
+            # 删除结果文件
+            result_file = os.path.join(self.results_dir, f"{task_id}.json")
+            if os.path.exists(result_file):
+                os.remove(result_file)
+            
+            # 从索引中删除
+            self._remove_from_index("tasks_index.json", task_id)
+            
+            logger.info(f"任务已删除: {task_id}")
+            return True
+        
+        except Exception as e:
+            logger.error(f"任务删除失败: {e}")
+            return False
+    
     def _remove_from_index(self, index_name: str, key: str):
         """
         从索引中删除
