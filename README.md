@@ -144,6 +144,7 @@ python app.py
 | `/api/novels` | GET | 获取小说列表 |
 | `/api/tasks` | GET | 获取任务列表 |
 | `/api/novel/{novel_id}` | DELETE | 删除小说 |
+| `/api/task/{task_id}` | DELETE | 删除任务 |
 
 ---
 
@@ -260,12 +261,15 @@ sd_test/
 
 ## 📝 文档
 
-- [API集成文档](QINIU_API_INTEGRATION.md)
-- [API使用指南](README_QINIU_API.md)
-- [前端文档](frontend/README.md)
-- [Git工作流](GIT_WORKFLOW_SUMMARY.md)
-- [代码分析](CODE_ANALYSIS.md)
-- [效果分析](EFFECT_ANALYSIS.md)
+完整文档请查看 [docs/](docs/) 目录
+
+### 快速导航
+- [快速开始](docs/setup/QUICKSTART.md) - 5分钟快速上手
+- [安装说明](docs/setup/SETUP.md) - 详细安装步骤
+- [API集成](docs/api/) - 第三方API集成文档
+- [修复记录](docs/fixes/) - Bug修复历史
+- [项目分析](docs/analysis/) - 产品和技术分析
+- [Git工作流](docs/GIT_WORKFLOW_SUMMARY.md) - 分支管理规范
 
 ---
 
@@ -309,6 +313,6 @@ sd_test/
 
 ---
 
-**最后更新**: 2025-10-24  
-**版本**: 1.0.0
+**最后更新**: 2025-10-26  
+**版本**: 1.0.1
 
